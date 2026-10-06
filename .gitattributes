@@ -1,0 +1,4 @@
+# Byte-hashed fixtures and dataset must retain their recorded line endings on CI.
+data/mock_*.json text eol=lf
+evals/fixtures/v2/*.json text eol=crlf
+evals/datasets/*.yaml text eol=crlf

@@ -5,11 +5,13 @@ import math
 
 from app.config import settings
 
-# USD / 1M tokens; verified 2026-09-12.
+# USD / 1M tokens; verified 2026-10-06.
 # https://developers.openai.com/api/docs/models/gpt-5.4-mini
+# https://developers.openai.com/api/docs/models/text-embedding-3-small
 DEFAULT_PRICES = {
     "gpt-5.4-mini": {"input": 0.75, "cached_input": 0.075, "output": 4.50},
     "gpt-5.4-mini-2026-03-17": {"input": 0.75, "cached_input": 0.075, "output": 4.50},
+    "text-embedding-3-small": {"input": 0.02, "cached_input": 0.02, "output": 0.0},
 }
 
 

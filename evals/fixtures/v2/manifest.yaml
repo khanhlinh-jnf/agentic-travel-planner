@@ -1,0 +1,26 @@
+version: 2
+name: frozen_travel_v2
+description: Independent evaluation snapshots; adds evening SGN-DAD inventory for
+  constraint coverage.
+files:
+- evals/fixtures/v2/mock_flights.json
+- evals/fixtures/v2/mock_hotels.json
+- evals/fixtures/v2/mock_places.json
+sha256:
+  evals/fixtures/v2/mock_flights.json: 08c0737d4e77b61ea0c1daa81f0f3da9e620f5f3b6e630d16038a4763e9524ce
+  evals/fixtures/v2/mock_hotels.json: 2579e1a2500225779f4a69dd5b85c8a39b54b612045a63f49e41d543805456b2
+  evals/fixtures/v2/mock_places.json: 8e507fdd58afcf339a0f686239c941abd47e7fd111f56eaaeb529784cf0b0ee7
+allowed_place_names:
+  DAD:
+  - Bãi biển Mỹ Khê
+  - Bảo tàng Điêu khắc Chăm Đà Nẵng
+  - Mì Quảng Bà Mua
+  - Chợ Hàn
+  PQC:
+  - Chợ đêm Phú Quốc
+  NRT:
+  - Sensō-ji
+  ANY:
+  - Điểm tham quan trung tâm
+  - Quán ăn địa phương được đánh giá tốt
+provider_data_dir: evals/fixtures/v2

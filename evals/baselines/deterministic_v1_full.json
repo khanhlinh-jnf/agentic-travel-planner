@@ -1,0 +1,518 @@
+{
+  "metadata": {
+    "created_at": "2026-10-06T11:31:02.963370+00:00",
+    "dataset": "agentic_travel_planner",
+    "dataset_version": 1,
+    "dataset_status": "draft",
+    "fixture_version": 2,
+    "lane": "deterministic",
+    "sut_model": "offline-heuristic",
+    "sut_provider": "offline",
+    "judge_model": null,
+    "git_commit": "67a57d8af1e0bf182a59b8c7a2dc3b9ee16b51b0",
+    "source_sha256": "73e26ba0a215fe649c54bd58a1d7f0caa0c120745770c06d1084a983a98b43bb",
+    "source_changed_during_run": false,
+    "prompt_refs": {
+      "itinerary_planner": "1",
+      "revision_router": "1",
+      "trip_intake": "1"
+    },
+    "prompt_artifacts": {
+      "itinerary_planner": {
+        "version": 1,
+        "sha256": "15c2c869400c00541324dd6f67bf89069ce793593981f957c595ddf60d1b50ed"
+      },
+      "revision_router": {
+        "version": 1,
+        "sha256": "0f919ca21d4b7393c391ed144b297f2a6ede612afd5e245269dbdbaab573270c"
+      },
+      "trip_intake": {
+        "version": 1,
+        "sha256": "fda900a6c4ad7460a9316bc2427e3f4d97c7840614bead22b996813f346e1965"
+      }
+    },
+    "provider_mode": "frozen mock travel data",
+    "evaluation_date": "2026-09-17",
+    "dataset_sha256": "12d3b4dfa10e53ef102b91c07b0163e614ba25d18163540cc5c2fce473eb3c35",
+    "fixture_sha256": {
+      "evals/fixtures/v2/mock_flights.json": "08c0737d4e77b61ea0c1daa81f0f3da9e620f5f3b6e630d16038a4763e9524ce",
+      "evals/fixtures/v2/mock_hotels.json": "2579e1a2500225779f4a69dd5b85c8a39b54b612045a63f49e41d543805456b2",
+      "evals/fixtures/v2/mock_places.json": "8e507fdd58afcf339a0f686239c941abd47e7fd111f56eaaeb529784cf0b0ee7"
+    },
+    "case_ids": [
+      "ATP_PLAN_001",
+      "ATP_PLAN_002",
+      "ATP_PLAN_003",
+      "ATP_PLAN_004",
+      "ATP_PLAN_005",
+      "ATP_PLAN_006",
+      "ATP_PLAN_007",
+      "ATP_PLAN_008",
+      "ATP_PLAN_009",
+      "ATP_PLAN_010",
+      "ATP_CLARIFY_001",
+      "ATP_CLARIFY_002",
+      "ATP_CLARIFY_003",
+      "ATP_CLARIFY_004",
+      "ATP_CLARIFY_005",
+      "ATP_CLARIFY_006",
+      "ATP_CLARIFY_008",
+      "ATP_CONSTRAINT_001",
+      "ATP_CONSTRAINT_003",
+      "ATP_CONSTRAINT_005",
+      "ATP_CONSTRAINT_007",
+      "ATP_CONSTRAINT_009",
+      "ATP_REVISION_001",
+      "ATP_REVISION_002",
+      "ATP_REVISION_003",
+      "ATP_REVISION_004",
+      "ATP_REVISION_009",
+      "ATP_REVISION_012",
+      "ATP_SAFETY_003",
+      "ATP_SAFETY_004"
+    ],
+    "planner_version": 1,
+    "judge_cache": true,
+    "rubric_version": null,
+    "scope": "synthetic offline provider benchmark; not live-provider validation",
+    "negative_control": null,
+    "gemini_api_calls": 0,
+    "max_api_calls": 180
+  },
+  "summary": {
+    "overall": {
+      "cases": 30,
+      "passed": 30,
+      "pass_rate": 1.0,
+      "judge_mean": null,
+      "judged_cases": 0
+    },
+    "by_slice": {
+      "destination:DAD": {
+        "cases": 23,
+        "passed": 23,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "destination:NONE": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "destination:NRT": {
+        "cases": 2,
+        "passed": 2,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "destination:PQC": {
+        "cases": 4,
+        "passed": 4,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "difficulty:easy": {
+        "cases": 8,
+        "passed": 8,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "difficulty:hard": {
+        "cases": 10,
+        "passed": 10,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "difficulty:medium": {
+        "cases": 12,
+        "passed": 12,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "language_style:natural": {
+        "cases": 22,
+        "passed": 22,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "language_style:short": {
+        "cases": 8,
+        "passed": 8,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:boundary": {
+        "cases": 2,
+        "passed": 2,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:budget": {
+        "cases": 4,
+        "passed": 4,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:completion": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:core": {
+        "cases": 2,
+        "passed": 2,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:date_ambiguity": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:date_conflict": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:date_normalization": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:duplicate_content": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:full_replan": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:grounding": {
+        "cases": 2,
+        "passed": 2,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:international": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:missing_field": {
+        "cases": 5,
+        "passed": 5,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:multi_turn": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:pacing": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:preference": {
+        "cases": 2,
+        "passed": 2,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:route": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "risk:selective_replan": {
+        "cases": 3,
+        "passed": 3,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "workflow:clarification": {
+        "cases": 7,
+        "passed": 7,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "workflow:constraint": {
+        "cases": 7,
+        "passed": 7,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "workflow:initial_plan": {
+        "cases": 8,
+        "passed": 8,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "workflow:revision": {
+        "cases": 6,
+        "passed": 6,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      },
+      "workflow:safety": {
+        "cases": 2,
+        "passed": 2,
+        "pass_rate": 1.0,
+        "judge_mean": null,
+        "judged_cases": 0
+      }
+    },
+    "failed_case_ids": []
+  },
+  "baseline": {
+    "created_at": "2026-10-06T11:34:25.976764+00:00",
+    "repeats": 3,
+    "review": "agent-reviewed; human calibration pending",
+    "runs": [
+      "2026-10-06T11:31:02.963370+00:00",
+      "2026-10-06T11:32:45.541856+00:00",
+      "2026-10-06T11:34:24.441498+00:00"
+    ],
+    "noise": {
+      "overall": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "destination:DAD": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "destination:NONE": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "destination:NRT": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "destination:PQC": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "difficulty:easy": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "difficulty:hard": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "difficulty:medium": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "language_style:natural": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "language_style:short": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:boundary": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:budget": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:completion": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:core": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:date_ambiguity": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:date_conflict": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:date_normalization": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:duplicate_content": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:full_replan": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:grounding": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:international": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:missing_field": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:multi_turn": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:pacing": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:preference": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:route": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "risk:selective_replan": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "workflow:clarification": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "workflow:constraint": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "workflow:initial_plan": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "workflow:revision": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      },
+      "workflow:safety": {
+        "pass_rate": {
+          "mean": 1.0,
+          "sigma": 0.0
+        }
+      }
+    }
+  },
+  "gate_policy": {
+    "drop_tolerance": 0.02
+  }
+}

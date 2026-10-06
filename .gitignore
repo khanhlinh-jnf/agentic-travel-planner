@@ -8,6 +8,11 @@ __pycache__/
 .streamlit/secrets.toml
 data/user_memory.json
 data/user_memory.pytest.json
+data/user_memory.eval.json
+.eval_cache/
+.cache/
+benchmarks/reports/
+evals/reports/
 *.log
 .idea/
 .vscode/

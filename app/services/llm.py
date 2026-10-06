@@ -45,6 +45,10 @@ def live_call_count() -> int:
     return run.llm_calls if run else 0
 
 
+def live_model_available() -> bool:
+    return bool(settings.primary_api_key)
+
+
 def _record_live_call() -> None:
     run = current_run()
     if run:
@@ -52,6 +56,17 @@ def _record_live_call() -> None:
 
 
 def _managed_parse(name, schema, variables, *, token_limit=None):
+    from app.services.model_pipeline import execute_model_call
+
+    prompt = registry().get(name)
+    model = prompt.config.get("model") or settings.llm_model
+    cap = min(5000, token_limit or int(prompt.config["max_completion_tokens"]))
+    return execute_model_call(prompt, schema, variables, model=model,
+        params={"max_completion_tokens": cap, "provider": "openai"},
+        call=lambda: _provider_parse(name, schema, variables, token_limit=token_limit))
+
+
+def _provider_parse(name, schema, variables, *, token_limit=None):
     prompt = registry().get(name)
     messages = prompt.compile(**variables)
     if prompt.config["response_schema"] != schema.__name__:
@@ -212,7 +227,7 @@ def heuristic_trip_patch(
 
 
 def parse_trip_request(text: str, current: TripRequest | None = None) -> TripRequestPatch:
-    if settings.use_mock_llm or not settings.primary_api_key:
+    if settings.use_mock_llm or not live_model_available():
         return heuristic_trip_patch(text, current)
 
     today = date.today().isoformat()
@@ -323,7 +338,7 @@ def draft_narrative(
     current_plan: TripPlan | None = None,
     revision_instruction: str = "",
 ) -> PlanNarrative:
-    if settings.use_mock_llm or not settings.primary_api_key:
+    if settings.use_mock_llm or not live_model_available():
         return _fallback_narrative(request, places, revision_instruction)
 
     request_evidence = request.model_dump(mode="json", exclude_none=True)
@@ -418,7 +433,7 @@ def heuristic_revision(text: str) -> RevisionIntent:
 
 
 def parse_revision(text: str, current: TripRequest) -> RevisionIntent:
-    if settings.use_mock_llm or not settings.primary_api_key:
+    if settings.use_mock_llm or not live_model_available():
         return heuristic_revision(text)
     parsed = _managed_parse(
         "revision_router", RevisionIntent,

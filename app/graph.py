@@ -22,6 +22,7 @@ from app.memory.store import (
 from app.schemas import TraceEvent, TripRequest, TripRequestPatch, WorkflowMetrics
 from app.services import quota
 from app.services.constraint_patch import apply_revision
+from app.services.cost_control import BudgetExceeded
 from app.services.llm import live_call_count, parse_revision, parse_trip_request
 from app.services.observability import instrument_node
 from app.services.validation import clarification_questions, normalize_request, validate_request
@@ -190,7 +191,7 @@ async def flight_agent_node(state: TravelState) -> Command:
             state["trip_request"], allow_live=_live_search_allowed(state)
         )
         if not result.results:
-            raise ValueError("No flight options returned")
+            raise ValueError("No flight options satisfy the requested constraints")
     except Exception as exc:
         return Command(
             goto="fail",
@@ -334,6 +335,8 @@ async def planner_agent_node(state: TravelState) -> Command:
         plan = plan.model_copy(
             update={"warnings": list(dict.fromkeys([*state.get("warnings", []), *plan.warnings]))}
         )
+    except BudgetExceeded:
+        raise
     except Exception as exc:
         return Command(
             goto="fail",

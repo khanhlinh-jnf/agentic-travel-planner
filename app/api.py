@@ -19,6 +19,7 @@ from app.graph import travel_graph
 from app.mcp.providers.service import get_flight_booking_options, get_hotel_detail
 from app.schemas import FlightOption, HotelOption, TripRequest, WorkflowMetrics
 from app.services import quota
+from app.services.cost_control import BudgetExceeded
 from app.services.observability import history, lookup_run, run_scope, thread_lock
 
 router = APIRouter(prefix="/api/trips", tags=["travel-planner"])
@@ -44,6 +45,9 @@ async def _execute_graph(thread_id, user_id, action, value):
             except asyncio.CancelledError:
                 run.status = "cancelled"
                 raise
+            except BudgetExceeded as exc:
+                run.status = "budget_exceeded"
+                raise HTTPException(status_code=429, detail=str(exc)) from exc
             except Exception:
                 run.status = "error"
                 raise

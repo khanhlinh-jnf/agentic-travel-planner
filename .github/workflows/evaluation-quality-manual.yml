@@ -1,0 +1,63 @@
+name: Evaluation quality (manual Gemini)
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_cases:
+        description: "Maximum quality cases to run"
+        required: true
+        default: "5"
+      planner_version:
+        description: "Planner artifact version (1 or 2)"
+        required: true
+        type: choice
+        options: ["1", "2"]
+        default: "1"
+      use_judge:
+        description: "Run Gemini judge"
+        type: boolean
+        required: true
+        default: true
+
+jobs:
+  quality-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      EVAL_JUDGE_MODEL: gemini-3.5-flash-lite
+      EVAL_MAX_JUDGE_CALLS: ${{ inputs.max_cases }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run quality suite with Gemini judge
+        if: ${{ inputs.use_judge }}
+        run: >-
+          python -m evals.runner
+          --lane quality
+          --sut-provider gemini
+          --planner-version ${{ inputs.planner_version }}
+          --limit ${{ inputs.max_cases }}
+          --judge
+          --max-model-calls 30
+          --max-judge-calls ${{ inputs.max_cases }}
+          --output evals/reports/quality_candidate
+      - name: Run quality suite without judge
+        if: ${{ !inputs.use_judge }}
+        run: >-
+          python -m evals.runner
+          --lane quality
+          --sut-provider gemini
+          --planner-version ${{ inputs.planner_version }}
+          --limit ${{ inputs.max_cases }}
+          --max-model-calls 30
+          --output evals/reports/quality_candidate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-evaluation-report
+          path: evals/reports/quality_candidate.*

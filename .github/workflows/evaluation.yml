@@ -1,0 +1,60 @@
+name: Evaluation
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "data/mock_*.json"
+      - "evals/**"
+      - "benchmarks/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - ".gitattributes"
+      - "prompts/**"
+      - "requirements.txt"
+      - ".github/workflows/evaluation.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: evaluation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deterministic-pr-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Lint evaluation code
+        run: python -m ruff check app evals tests benchmarks scripts ui
+      - name: Validate tests
+        run: python -m pytest -q
+      - name: Run frozen deterministic PR subset
+        run: >-
+          python -m evals.runner
+          --lane deterministic
+          --pr-subset
+          --output evals/reports/pr_candidate
+      - name: Compare against repeated deterministic baseline
+        run: >-
+          python -m evals.gate evals/reports/pr_candidate.json
+          --baseline evals/baselines/deterministic_v1_pr.json
+      - name: Publish report in workflow summary
+        if: always()
+        run: |
+          if [ -f evals/reports/pr_candidate.md ]; then
+            cat evals/reports/pr_candidate.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deterministic-evaluation-report
+          path: evals/reports/pr_candidate.*

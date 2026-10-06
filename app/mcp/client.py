@@ -25,6 +25,7 @@ def _connection(provider: ProviderName) -> dict[str, Any]:
             "args": ["-m", "app.mcp.server"],
             "cwd": str(settings.project_root),
             "transport": "stdio",
+            "env": {"MOCK_TRAVEL_DATA_DIR": str(settings.mock_data_dir)},
         }
     if provider == "serpapi":
         return {

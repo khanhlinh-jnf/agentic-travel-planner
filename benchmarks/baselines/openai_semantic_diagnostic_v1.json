@@ -1,0 +1,170 @@
+{
+  "model": "text-embedding-3-small",
+  "dimensions": 768,
+  "api_calls": 1,
+  "input_tokens": 1290,
+  "cost_estimate_usd": 2.58e-05,
+  "pairs": [
+    {
+      "seed_id": "B120",
+      "near_id": "B180",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.8892894409979691,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B121",
+      "near_id": "B181",
+      "seed_output_guard_matches": false,
+      "same_namespace_guard": true,
+      "cosine": 0.8930409178621486,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B122",
+      "near_id": "B182",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.8870683886433429,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B123",
+      "near_id": "B183",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.8871232297533326,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B124",
+      "near_id": "B184",
+      "seed_output_guard_matches": false,
+      "same_namespace_guard": true,
+      "cosine": 0.8894326717792496,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B125",
+      "near_id": "B185",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.8801532299939325,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B126",
+      "near_id": "B186",
+      "seed_output_guard_matches": false,
+      "same_namespace_guard": true,
+      "cosine": 0.8842583162852957,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B127",
+      "near_id": "B187",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.8822894712151482,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B128",
+      "near_id": "B188",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.8790829411673461,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B129",
+      "near_id": "B189",
+      "seed_output_guard_matches": false,
+      "same_namespace_guard": true,
+      "cosine": 0.8780381184574131,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B130",
+      "near_id": "B190",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.89358490477204,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B131",
+      "near_id": "B191",
+      "seed_output_guard_matches": false,
+      "same_namespace_guard": true,
+      "cosine": 0.8862166945423567,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B132",
+      "near_id": "B192",
+      "seed_output_guard_matches": false,
+      "same_namespace_guard": true,
+      "cosine": 0.8823380127738252,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B133",
+      "near_id": "B193",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.8747379531476482,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B134",
+      "near_id": "B194",
+      "seed_output_guard_matches": false,
+      "same_namespace_guard": true,
+      "cosine": 0.8878296282993662,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B135",
+      "near_id": "B195",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.8923055826178448,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B136",
+      "near_id": "B196",
+      "seed_output_guard_matches": false,
+      "same_namespace_guard": true,
+      "cosine": 0.9100596692199945,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B137",
+      "near_id": "B197",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.9027036073360303,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B138",
+      "near_id": "B198",
+      "seed_output_guard_matches": true,
+      "same_namespace_guard": true,
+      "cosine": 0.9012781976336799,
+      "passes_threshold": false
+    },
+    {
+      "seed_id": "B139",
+      "near_id": "B199",
+      "seed_output_guard_matches": false,
+      "same_namespace_guard": true,
+      "cosine": 0.8935546075973083,
+      "passes_threshold": false
+    }
+  ],
+  "note": "Additional embedding-only diagnostic; no generation replay. Fresh vectors are not the original cache lookup measurements."
+}

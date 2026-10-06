@@ -17,11 +17,11 @@ def rank_flights(options: list[FlightOption], request: TripRequest) -> list[Flig
     prefs = request.flight_preferences
 
     def hard_match(option: FlightOption) -> bool:
-        if prefs.departure_after and option.departure_time:
-            if option.departure_time < prefs.departure_after:
+        if prefs.departure_after:
+            if option.departure_time is None or option.departure_time < prefs.departure_after:
                 return False
-        if prefs.departure_before and option.departure_time:
-            if option.departure_time > prefs.departure_before:
+        if prefs.departure_before:
+            if option.departure_time is None or option.departure_time > prefs.departure_before:
                 return False
         if prefs.airline and prefs.airline.lower() not in option.airline.lower():
             return False
@@ -30,9 +30,8 @@ def rank_flights(options: list[FlightOption], request: TripRequest) -> list[Flig
         return True
 
     matching = [option for option in options if hard_match(option)]
-    candidates = matching or options
     return sorted(
-        candidates,
+        matching,
         key=lambda option: (
             0 if option.stops == 0 else 1,
             option.total_price,

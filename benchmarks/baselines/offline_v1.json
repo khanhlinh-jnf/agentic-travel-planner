@@ -1,0 +1,1047 @@
+{
+  "dataset": {
+    "version": "cost-cache-replay-v1",
+    "evaluation_date": "2026-09-17",
+    "sha256": "ed2ccb772dafd486ba67a9005f1c2df89fec47a1e66845733ff6a5a1ff81c748",
+    "distribution": {
+      "seed": 140,
+      "exact_repeat": 40,
+      "near_repeat": 20
+    }
+  },
+  "mode": "offline",
+  "created_at": "2026-10-06T12:26:15.462473+00:00",
+  "source_sha256": "762aaeb8d9d69707045274f477c7bbc22a01e3a8c0d6e4d8a7c444d14fc39625",
+  "tokenizer": "cl100k_base",
+  "prompt_artifacts": {
+    "trip_intake": {
+      "version": 1,
+      "sha256": "a0e178ab9f37874e256024aefc3dc22b5e3fd8c8bcbe4dd9e91329bfcc055351"
+    },
+    "revision_router": {
+      "version": 1,
+      "sha256": "8a8c241b148514c8ce0a836e68a0ba3a1d746c706a51f32d9b3a0521b2cb48e3"
+    },
+    "itinerary_planner": {
+      "version": 1,
+      "sha256": "4375b3bf5e2324a1793114ee0bb0a6cacfc43efe0557b86f327e7e17132938c5"
+    }
+  },
+  "threshold": 0.93,
+  "simulated_rates_usd_per_million": {
+    "input": 1.0,
+    "output": 4.0
+  },
+  "actual_api_calls": 0,
+  "actual_bill_usd": 0.0,
+  "limitations": [
+    "Synthetic traffic; observed hit rate is not a forecast.",
+    "Offline token counts, dollar estimates and local latency are simulations.",
+    "cl100k_base is not Gemini's billing tokenizer.",
+    "Lexical proxy threshold is not calibrated for Gemini embeddings.",
+    "Output parity is not a replacement for quality evaluation or human review.",
+    "Live generation estimates exclude embedding cost; net savings stay unknown."
+  ],
+  "scenarios": {
+    "none": {
+      "summary": {
+        "requests": 200,
+        "generation_calls": 200,
+        "exact_hits": 0,
+        "semantic_hits": 0,
+        "hit_rate": 0.0,
+        "input_tokens": 208650,
+        "output_tokens": 42818,
+        "generation_cost_estimate_usd": 0.379922,
+        "cost_per_request_p50_usd": 0.001603,
+        "cost_per_request_p99_usd": 0.003637,
+        "latency_p50_ms": 0.841,
+        "latency_p99_ms": 4.641,
+        "output_agreement": 1.0,
+        "cache_errors": 0
+      },
+      "by_feature": {
+        "trip_intake": {
+          "requests": 140,
+          "generation_calls": 140,
+          "exact_hits": 0,
+          "semantic_hits": 0,
+          "hit_rate": 0.0,
+          "input_tokens": 142830,
+          "output_tokens": 18758,
+          "generation_cost_estimate_usd": 0.217862,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.001603,
+          "latency_p50_ms": 0.749,
+          "latency_p99_ms": 3.963,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "revision_router": {
+          "requests": 30,
+          "generation_calls": 30,
+          "exact_hits": 0,
+          "semantic_hits": 0,
+          "hit_rate": 0.0,
+          "input_tokens": 35310,
+          "output_tokens": 4410,
+          "generation_cost_estimate_usd": 0.052950000000000004,
+          "cost_per_request_p50_usd": 0.001765,
+          "cost_per_request_p99_usd": 0.001765,
+          "latency_p50_ms": 0.665,
+          "latency_p99_ms": 3.332,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "itinerary_planner": {
+          "requests": 30,
+          "generation_calls": 30,
+          "exact_hits": 0,
+          "semantic_hits": 0,
+          "hit_rate": 0.0,
+          "input_tokens": 30510,
+          "output_tokens": 19650,
+          "generation_cost_estimate_usd": 0.10911,
+          "cost_per_request_p50_usd": 0.003637,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 1.005,
+          "latency_p99_ms": 4.929,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        }
+      },
+      "by_user": {
+        "benchmark-user-0": {
+          "requests": 40,
+          "generation_calls": 40,
+          "exact_hits": 0,
+          "semantic_hits": 0,
+          "hit_rate": 0.0,
+          "input_tokens": 41706,
+          "output_tokens": 8522,
+          "generation_cost_estimate_usd": 0.075794,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 0.88,
+          "latency_p99_ms": 9.376,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-1": {
+          "requests": 40,
+          "generation_calls": 40,
+          "exact_hits": 0,
+          "semantic_hits": 0,
+          "hit_rate": 0.0,
+          "input_tokens": 41730,
+          "output_tokens": 8554,
+          "generation_cost_estimate_usd": 0.075946,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 0.747,
+          "latency_p99_ms": 4.929,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-2": {
+          "requests": 40,
+          "generation_calls": 40,
+          "exact_hits": 0,
+          "semantic_hits": 0,
+          "hit_rate": 0.0,
+          "input_tokens": 41730,
+          "output_tokens": 8570,
+          "generation_cost_estimate_usd": 0.07601000000000001,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 0.817,
+          "latency_p99_ms": 4.641,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-3": {
+          "requests": 40,
+          "generation_calls": 40,
+          "exact_hits": 0,
+          "semantic_hits": 0,
+          "hit_rate": 0.0,
+          "input_tokens": 41730,
+          "output_tokens": 8570,
+          "generation_cost_estimate_usd": 0.07601000000000001,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 0.929,
+          "latency_p99_ms": 4.131,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-4": {
+          "requests": 40,
+          "generation_calls": 40,
+          "exact_hits": 0,
+          "semantic_hits": 0,
+          "hit_rate": 0.0,
+          "input_tokens": 41754,
+          "output_tokens": 8602,
+          "generation_cost_estimate_usd": 0.07616200000000001,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 0.841,
+          "latency_p99_ms": 3.128,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        }
+      },
+      "net_cost_estimate_usd": 0.379922,
+      "embedding_api_calls": 0,
+      "embedding_cost_usd": 0.0,
+      "semantic_audit": {
+        "type": "automated output parity; human review pending",
+        "seed": 7,
+        "sample_size": 0,
+        "samples": []
+      }
+    },
+    "exact": {
+      "summary": {
+        "requests": 200,
+        "generation_calls": 160,
+        "exact_hits": 40,
+        "semantic_hits": 0,
+        "hit_rate": 0.2,
+        "input_tokens": 166170,
+        "output_tokens": 31918,
+        "generation_cost_estimate_usd": 0.293842,
+        "cost_per_request_p50_usd": 0.001603,
+        "cost_per_request_p99_usd": 0.003637,
+        "latency_p50_ms": 24.142,
+        "latency_p99_ms": 54.681,
+        "output_agreement": 1.0,
+        "cache_errors": 0
+      },
+      "by_feature": {
+        "trip_intake": {
+          "requests": 140,
+          "generation_calls": 120,
+          "exact_hits": 20,
+          "semantic_hits": 0,
+          "hit_rate": 0.14285714285714285,
+          "input_tokens": 122290,
+          "output_tokens": 15878,
+          "generation_cost_estimate_usd": 0.185802,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.001603,
+          "latency_p50_ms": 24.038,
+          "latency_p99_ms": 55.364,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "revision_router": {
+          "requests": 30,
+          "generation_calls": 20,
+          "exact_hits": 10,
+          "semantic_hits": 0,
+          "hit_rate": 0.3333333333333333,
+          "input_tokens": 23540,
+          "output_tokens": 2940,
+          "generation_cost_estimate_usd": 0.0353,
+          "cost_per_request_p50_usd": 0.001765,
+          "cost_per_request_p99_usd": 0.001765,
+          "latency_p50_ms": 25.252,
+          "latency_p99_ms": 54.232,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "itinerary_planner": {
+          "requests": 30,
+          "generation_calls": 20,
+          "exact_hits": 10,
+          "semantic_hits": 0,
+          "hit_rate": 0.3333333333333333,
+          "input_tokens": 20340,
+          "output_tokens": 13100,
+          "generation_cost_estimate_usd": 0.07274,
+          "cost_per_request_p50_usd": 0.003637,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 19.724,
+          "latency_p99_ms": 37.573,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        }
+      },
+      "by_user": {
+        "benchmark-user-0": {
+          "requests": 40,
+          "generation_calls": 32,
+          "exact_hits": 8,
+          "semantic_hits": 0,
+          "hit_rate": 0.2,
+          "input_tokens": 33210,
+          "output_tokens": 6342,
+          "generation_cost_estimate_usd": 0.058578,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 25.222,
+          "latency_p99_ms": 65.401,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-1": {
+          "requests": 40,
+          "generation_calls": 32,
+          "exact_hits": 8,
+          "semantic_hits": 0,
+          "hit_rate": 0.2,
+          "input_tokens": 33234,
+          "output_tokens": 6374,
+          "generation_cost_estimate_usd": 0.058730000000000004,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 22.794,
+          "latency_p99_ms": 54.681,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-2": {
+          "requests": 40,
+          "generation_calls": 32,
+          "exact_hits": 8,
+          "semantic_hits": 0,
+          "hit_rate": 0.2,
+          "input_tokens": 33234,
+          "output_tokens": 6390,
+          "generation_cost_estimate_usd": 0.058794,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 23.528,
+          "latency_p99_ms": 54.232,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-3": {
+          "requests": 40,
+          "generation_calls": 32,
+          "exact_hits": 8,
+          "semantic_hits": 0,
+          "hit_rate": 0.2,
+          "input_tokens": 33234,
+          "output_tokens": 6390,
+          "generation_cost_estimate_usd": 0.058794,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 24.224,
+          "latency_p99_ms": 49.611,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-4": {
+          "requests": 40,
+          "generation_calls": 32,
+          "exact_hits": 8,
+          "semantic_hits": 0,
+          "hit_rate": 0.2,
+          "input_tokens": 33258,
+          "output_tokens": 6422,
+          "generation_cost_estimate_usd": 0.058946,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 22.503,
+          "latency_p99_ms": 52.919,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        }
+      },
+      "net_cost_estimate_usd": 0.293842,
+      "embedding_api_calls": 0,
+      "embedding_cost_usd": 0.0,
+      "semantic_audit": {
+        "type": "automated output parity; human review pending",
+        "seed": 7,
+        "sample_size": 0,
+        "samples": []
+      }
+    },
+    "exact_semantic": {
+      "summary": {
+        "requests": 200,
+        "generation_calls": 140,
+        "exact_hits": 40,
+        "semantic_hits": 20,
+        "hit_rate": 0.3,
+        "input_tokens": 146085,
+        "output_tokens": 29719,
+        "generation_cost_estimate_usd": 0.264961,
+        "cost_per_request_p50_usd": 0.001603,
+        "cost_per_request_p99_usd": 0.003637,
+        "latency_p50_ms": 25.523,
+        "latency_p99_ms": 41.642,
+        "output_agreement": 1.0,
+        "cache_errors": 0
+      },
+      "by_feature": {
+        "trip_intake": {
+          "requests": 140,
+          "generation_calls": 100,
+          "exact_hits": 20,
+          "semantic_hits": 20,
+          "hit_rate": 0.2857142857142857,
+          "input_tokens": 102205,
+          "output_tokens": 13679,
+          "generation_cost_estimate_usd": 0.156921,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.001603,
+          "latency_p50_ms": 23.085,
+          "latency_p99_ms": 42.822,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "revision_router": {
+          "requests": 30,
+          "generation_calls": 20,
+          "exact_hits": 10,
+          "semantic_hits": 0,
+          "hit_rate": 0.3333333333333333,
+          "input_tokens": 23540,
+          "output_tokens": 2940,
+          "generation_cost_estimate_usd": 0.0353,
+          "cost_per_request_p50_usd": 0.001765,
+          "cost_per_request_p99_usd": 0.001765,
+          "latency_p50_ms": 35.638,
+          "latency_p99_ms": 41.642,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "itinerary_planner": {
+          "requests": 30,
+          "generation_calls": 20,
+          "exact_hits": 10,
+          "semantic_hits": 0,
+          "hit_rate": 0.3333333333333333,
+          "input_tokens": 20340,
+          "output_tokens": 13100,
+          "generation_cost_estimate_usd": 0.07274,
+          "cost_per_request_p50_usd": 0.003637,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 29.757,
+          "latency_p99_ms": 34.35,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        }
+      },
+      "by_user": {
+        "benchmark-user-0": {
+          "requests": 40,
+          "generation_calls": 28,
+          "exact_hits": 8,
+          "semantic_hits": 4,
+          "hit_rate": 0.3,
+          "input_tokens": 29205,
+          "output_tokens": 5923,
+          "generation_cost_estimate_usd": 0.052897,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 22.066,
+          "latency_p99_ms": 44.266,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-1": {
+          "requests": 40,
+          "generation_calls": 28,
+          "exact_hits": 8,
+          "semantic_hits": 4,
+          "hit_rate": 0.3,
+          "input_tokens": 29217,
+          "output_tokens": 5939,
+          "generation_cost_estimate_usd": 0.052973,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 28.161,
+          "latency_p99_ms": 38.143,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-2": {
+          "requests": 40,
+          "generation_calls": 28,
+          "exact_hits": 8,
+          "semantic_hits": 4,
+          "hit_rate": 0.3,
+          "input_tokens": 29217,
+          "output_tokens": 5947,
+          "generation_cost_estimate_usd": 0.053005000000000004,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 28.973,
+          "latency_p99_ms": 39.93,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-3": {
+          "requests": 40,
+          "generation_calls": 28,
+          "exact_hits": 8,
+          "semantic_hits": 4,
+          "hit_rate": 0.3,
+          "input_tokens": 29217,
+          "output_tokens": 5947,
+          "generation_cost_estimate_usd": 0.053005000000000004,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 24.548,
+          "latency_p99_ms": 39.015,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        },
+        "benchmark-user-4": {
+          "requests": 40,
+          "generation_calls": 28,
+          "exact_hits": 8,
+          "semantic_hits": 4,
+          "hit_rate": 0.3,
+          "input_tokens": 29229,
+          "output_tokens": 5963,
+          "generation_cost_estimate_usd": 0.053081,
+          "cost_per_request_p50_usd": 0.001603,
+          "cost_per_request_p99_usd": 0.003637,
+          "latency_p50_ms": 24.185,
+          "latency_p99_ms": 42.822,
+          "output_agreement": 1.0,
+          "cache_errors": 0
+        }
+      },
+      "net_cost_estimate_usd": 0.264961,
+      "embedding_api_calls": 0,
+      "embedding_cost_usd": 0.0,
+      "semantic_audit": {
+        "type": "automated output parity; human review pending",
+        "seed": 7,
+        "sample_size": 10,
+        "samples": [
+          {
+            "id": "B190",
+            "feature": "trip_intake",
+            "kind": "near_repeat",
+            "user_id": "benchmark-user-0",
+            "prompt_version": 1,
+            "model": "offline-simulated-model",
+            "cache_layer": "semantic",
+            "cache_error": null,
+            "similarity": 1.0,
+            "matched_text": "Mình muốn đi từ TP.HCM đến Phú Quốc, thích biển, lịch chill.",
+            "query": "Xin giúp mình đi từ TP.HCM đến Phú Quốc, lịch chill, thích biển.",
+            "output": {
+              "origin": "TP.HCM",
+              "destination": "Phú Quốc",
+              "departure_date": null,
+              "return_date": null,
+              "duration_days": null,
+              "travelers": null,
+              "total_budget": null,
+              "interests": [
+                "biển"
+              ],
+              "travel_pace": "relaxed",
+              "flight_preferences": null,
+              "hotel_preferences": null,
+              "free_text_constraints": [
+                "Xin giúp mình đi từ TP.HCM đến Phú Quốc, lịch chill, thích biển."
+              ],
+              "date_is_ambiguous": false
+            },
+            "output_sha256": "837d7772337fcf1d35d949f3b7055f4b9b095608b509b2981c74d08c5c41e9bf",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "generation_cost_estimate_usd": 0.0,
+            "latency_ms": 15.939,
+            "input_breakdown_estimate": {
+              "tokenizer": "cl100k_base",
+              "estimated": true,
+              "parts": {
+                "system": 55,
+                "template": 4,
+                "context": 6,
+                "history": 1,
+                "question": 31,
+                "schema": 916
+              },
+              "compiled_input_tokens": 86,
+              "note": "Parts are estimates, not an exact partition of provider billing."
+            },
+            "agrees_with_reference": true
+          },
+          {
+            "id": "B184",
+            "feature": "trip_intake",
+            "kind": "near_repeat",
+            "user_id": "benchmark-user-4",
+            "prompt_version": 1,
+            "model": "offline-simulated-model",
+            "cache_layer": "semantic",
+            "cache_error": null,
+            "similarity": 1.0,
+            "matched_text": "Mình muốn đi từ TP.HCM đến Đà Nẵng, thích biển và ăn uống, lịch chill.",
+            "query": "Xin giúp mình đi từ TP.HCM đến Đà Nẵng, lịch chill, thích biển và ăn uống.",
+            "output": {
+              "origin": "TP.HCM",
+              "destination": "Đà Nẵng",
+              "departure_date": null,
+              "return_date": null,
+              "duration_days": null,
+              "travelers": null,
+              "total_budget": null,
+              "interests": [
+                "biển",
+                "ẩm thực"
+              ],
+              "travel_pace": "relaxed",
+              "flight_preferences": null,
+              "hotel_preferences": null,
+              "free_text_constraints": [
+                "Xin giúp mình đi từ TP.HCM đến Đà Nẵng, lịch chill, thích biển và ăn uống."
+              ],
+              "date_is_ambiguous": false
+            },
+            "output_sha256": "336b084188a2f683571809dc4c0b1adbe2b296f502804abd6d39e12f68bba7ef",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "generation_cost_estimate_usd": 0.0,
+            "latency_ms": 15.397,
+            "input_breakdown_estimate": {
+              "tokenizer": "cl100k_base",
+              "estimated": true,
+              "parts": {
+                "system": 55,
+                "template": 4,
+                "context": 6,
+                "history": 1,
+                "question": 38,
+                "schema": 916
+              },
+              "compiled_input_tokens": 93,
+              "note": "Parts are estimates, not an exact partition of provider billing."
+            },
+            "agrees_with_reference": true
+          },
+          {
+            "id": "B192",
+            "feature": "trip_intake",
+            "kind": "near_repeat",
+            "user_id": "benchmark-user-2",
+            "prompt_version": 1,
+            "model": "offline-simulated-model",
+            "cache_layer": "semantic",
+            "cache_error": null,
+            "similarity": 1.0,
+            "matched_text": "Mình muốn đi từ TP.HCM đến Phú Quốc, thích văn hóa, lịch chill.",
+            "query": "Xin giúp mình đi từ TP.HCM đến Phú Quốc, lịch chill, thích văn hóa.",
+            "output": {
+              "origin": "TP.HCM",
+              "destination": "Phú Quốc",
+              "departure_date": null,
+              "return_date": null,
+              "duration_days": null,
+              "travelers": null,
+              "total_budget": null,
+              "interests": [
+                "văn hóa"
+              ],
+              "travel_pace": "relaxed",
+              "flight_preferences": null,
+              "hotel_preferences": null,
+              "free_text_constraints": [
+                "Xin giúp mình đi từ TP.HCM đến Phú Quốc, lịch chill, thích văn hóa."
+              ],
+              "date_is_ambiguous": false
+            },
+            "output_sha256": "554bf0f738306acd136f19d8583cfd2a6c0ccbd286ddfa58260ccf391c8345fe",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "generation_cost_estimate_usd": 0.0,
+            "latency_ms": 18.394,
+            "input_breakdown_estimate": {
+              "tokenizer": "cl100k_base",
+              "estimated": true,
+              "parts": {
+                "system": 55,
+                "template": 4,
+                "context": 6,
+                "history": 1,
+                "question": 34,
+                "schema": 916
+              },
+              "compiled_input_tokens": 89,
+              "note": "Parts are estimates, not an exact partition of provider billing."
+            },
+            "agrees_with_reference": true
+          },
+          {
+            "id": "B181",
+            "feature": "trip_intake",
+            "kind": "near_repeat",
+            "user_id": "benchmark-user-1",
+            "prompt_version": 1,
+            "model": "offline-simulated-model",
+            "cache_layer": "semantic",
+            "cache_error": null,
+            "similarity": 1.0,
+            "matched_text": "Mình muốn đi từ TP.HCM đến Đà Nẵng, thích ăn uống, lịch chill.",
+            "query": "Xin giúp mình đi từ TP.HCM đến Đà Nẵng, lịch chill, thích ăn uống.",
+            "output": {
+              "origin": "TP.HCM",
+              "destination": "Đà Nẵng",
+              "departure_date": null,
+              "return_date": null,
+              "duration_days": null,
+              "travelers": null,
+              "total_budget": null,
+              "interests": [
+                "ẩm thực"
+              ],
+              "travel_pace": "relaxed",
+              "flight_preferences": null,
+              "hotel_preferences": null,
+              "free_text_constraints": [
+                "Xin giúp mình đi từ TP.HCM đến Đà Nẵng, lịch chill, thích ăn uống."
+              ],
+              "date_is_ambiguous": false
+            },
+            "output_sha256": "b3c76ca639c18a1d1811b98263278c7dcb4d0a9398a99d1710f569b383ebe485",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "generation_cost_estimate_usd": 0.0,
+            "latency_ms": 16.116,
+            "input_breakdown_estimate": {
+              "tokenizer": "cl100k_base",
+              "estimated": true,
+              "parts": {
+                "system": 55,
+                "template": 4,
+                "context": 6,
+                "history": 1,
+                "question": 35,
+                "schema": 916
+              },
+              "compiled_input_tokens": 90,
+              "note": "Parts are estimates, not an exact partition of provider billing."
+            },
+            "agrees_with_reference": true
+          },
+          {
+            "id": "B182",
+            "feature": "trip_intake",
+            "kind": "near_repeat",
+            "user_id": "benchmark-user-2",
+            "prompt_version": 1,
+            "model": "offline-simulated-model",
+            "cache_layer": "semantic",
+            "cache_error": null,
+            "similarity": 1.0,
+            "matched_text": "Mình muốn đi từ TP.HCM đến Đà Nẵng, thích văn hóa, lịch chill.",
+            "query": "Xin giúp mình đi từ TP.HCM đến Đà Nẵng, lịch chill, thích văn hóa.",
+            "output": {
+              "origin": "TP.HCM",
+              "destination": "Đà Nẵng",
+              "departure_date": null,
+              "return_date": null,
+              "duration_days": null,
+              "travelers": null,
+              "total_budget": null,
+              "interests": [
+                "văn hóa"
+              ],
+              "travel_pace": "relaxed",
+              "flight_preferences": null,
+              "hotel_preferences": null,
+              "free_text_constraints": [
+                "Xin giúp mình đi từ TP.HCM đến Đà Nẵng, lịch chill, thích văn hóa."
+              ],
+              "date_is_ambiguous": false
+            },
+            "output_sha256": "10396d0f71a5c7dcfbdff9fecc0d521aabc974460312828043c4920cb6baea9e",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "generation_cost_estimate_usd": 0.0,
+            "latency_ms": 15.167,
+            "input_breakdown_estimate": {
+              "tokenizer": "cl100k_base",
+              "estimated": true,
+              "parts": {
+                "system": 55,
+                "template": 4,
+                "context": 6,
+                "history": 1,
+                "question": 35,
+                "schema": 916
+              },
+              "compiled_input_tokens": 90,
+              "note": "Parts are estimates, not an exact partition of provider billing."
+            },
+            "agrees_with_reference": true
+          },
+          {
+            "id": "B193",
+            "feature": "trip_intake",
+            "kind": "near_repeat",
+            "user_id": "benchmark-user-3",
+            "prompt_version": 1,
+            "model": "offline-simulated-model",
+            "cache_layer": "semantic",
+            "cache_error": null,
+            "similarity": 1.0,
+            "matched_text": "Mình muốn đi từ TP.HCM đến Phú Quốc, thích mua sắm, lịch chill.",
+            "query": "Xin giúp mình đi từ TP.HCM đến Phú Quốc, lịch chill, thích mua sắm.",
+            "output": {
+              "origin": "TP.HCM",
+              "destination": "Phú Quốc",
+              "departure_date": null,
+              "return_date": null,
+              "duration_days": null,
+              "travelers": null,
+              "total_budget": null,
+              "interests": [
+                "mua sắm"
+              ],
+              "travel_pace": "relaxed",
+              "flight_preferences": null,
+              "hotel_preferences": null,
+              "free_text_constraints": [
+                "Xin giúp mình đi từ TP.HCM đến Phú Quốc, lịch chill, thích mua sắm."
+              ],
+              "date_is_ambiguous": false
+            },
+            "output_sha256": "abcffa74c253e100121de65ebdb778660cffeed2c58146d1af67511c015c3b62",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "generation_cost_estimate_usd": 0.0,
+            "latency_ms": 17.037,
+            "input_breakdown_estimate": {
+              "tokenizer": "cl100k_base",
+              "estimated": true,
+              "parts": {
+                "system": 55,
+                "template": 4,
+                "context": 6,
+                "history": 1,
+                "question": 34,
+                "schema": 916
+              },
+              "compiled_input_tokens": 89,
+              "note": "Parts are estimates, not an exact partition of provider billing."
+            },
+            "agrees_with_reference": true
+          },
+          {
+            "id": "B188",
+            "feature": "trip_intake",
+            "kind": "near_repeat",
+            "user_id": "benchmark-user-3",
+            "prompt_version": 1,
+            "model": "offline-simulated-model",
+            "cache_layer": "semantic",
+            "cache_error": null,
+            "similarity": 1.0,
+            "matched_text": "Mình muốn đi từ TP.HCM đến Hà Nội, thích mua sắm, lịch chill.",
+            "query": "Xin giúp mình đi từ TP.HCM đến Hà Nội, lịch chill, thích mua sắm.",
+            "output": {
+              "origin": "TP.HCM",
+              "destination": "Hà Nội",
+              "departure_date": null,
+              "return_date": null,
+              "duration_days": null,
+              "travelers": null,
+              "total_budget": null,
+              "interests": [
+                "mua sắm"
+              ],
+              "travel_pace": "relaxed",
+              "flight_preferences": null,
+              "hotel_preferences": null,
+              "free_text_constraints": [
+                "Xin giúp mình đi từ TP.HCM đến Hà Nội, lịch chill, thích mua sắm."
+              ],
+              "date_is_ambiguous": false
+            },
+            "output_sha256": "de71bd4b46b984948e5f7f098e271613164dba2f5972b5b5de9bb652e87b4039",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "generation_cost_estimate_usd": 0.0,
+            "latency_ms": 17.969,
+            "input_breakdown_estimate": {
+              "tokenizer": "cl100k_base",
+              "estimated": true,
+              "parts": {
+                "system": 55,
+                "template": 4,
+                "context": 6,
+                "history": 1,
+                "question": 34,
+                "schema": 916
+              },
+              "compiled_input_tokens": 89,
+              "note": "Parts are estimates, not an exact partition of provider billing."
+            },
+            "agrees_with_reference": true
+          },
+          {
+            "id": "B196",
+            "feature": "trip_intake",
+            "kind": "near_repeat",
+            "user_id": "benchmark-user-1",
+            "prompt_version": 1,
+            "model": "offline-simulated-model",
+            "cache_layer": "semantic",
+            "cache_error": null,
+            "similarity": 1.0,
+            "matched_text": "Mình muốn đi từ TP.HCM đến Tokyo, thích ăn uống, lịch chill.",
+            "query": "Xin giúp mình đi từ TP.HCM đến Tokyo, lịch chill, thích ăn uống.",
+            "output": {
+              "origin": "TP.HCM",
+              "destination": "Tokyo",
+              "departure_date": null,
+              "return_date": null,
+              "duration_days": null,
+              "travelers": null,
+              "total_budget": null,
+              "interests": [
+                "ẩm thực"
+              ],
+              "travel_pace": "relaxed",
+              "flight_preferences": null,
+              "hotel_preferences": null,
+              "free_text_constraints": [
+                "Xin giúp mình đi từ TP.HCM đến Tokyo, lịch chill, thích ăn uống."
+              ],
+              "date_is_ambiguous": false
+            },
+            "output_sha256": "2d6930df744b07c35766e14bfabbf79b013f9228c82d2f92f9d427c78c8e86fb",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "generation_cost_estimate_usd": 0.0,
+            "latency_ms": 17.067,
+            "input_breakdown_estimate": {
+              "tokenizer": "cl100k_base",
+              "estimated": true,
+              "parts": {
+                "system": 55,
+                "template": 4,
+                "context": 6,
+                "history": 1,
+                "question": 30,
+                "schema": 916
+              },
+              "compiled_input_tokens": 85,
+              "note": "Parts are estimates, not an exact partition of provider billing."
+            },
+            "agrees_with_reference": true
+          },
+          {
+            "id": "B185",
+            "feature": "trip_intake",
+            "kind": "near_repeat",
+            "user_id": "benchmark-user-0",
+            "prompt_version": 1,
+            "model": "offline-simulated-model",
+            "cache_layer": "semantic",
+            "cache_error": null,
+            "similarity": 1.0,
+            "matched_text": "Mình muốn đi từ TP.HCM đến Hà Nội, thích biển, lịch chill.",
+            "query": "Xin giúp mình đi từ TP.HCM đến Hà Nội, lịch chill, thích biển.",
+            "output": {
+              "origin": "TP.HCM",
+              "destination": "Hà Nội",
+              "departure_date": null,
+              "return_date": null,
+              "duration_days": null,
+              "travelers": null,
+              "total_budget": null,
+              "interests": [
+                "biển"
+              ],
+              "travel_pace": "relaxed",
+              "flight_preferences": null,
+              "hotel_preferences": null,
+              "free_text_constraints": [
+                "Xin giúp mình đi từ TP.HCM đến Hà Nội, lịch chill, thích biển."
+              ],
+              "date_is_ambiguous": false
+            },
+            "output_sha256": "15107279f2640e444c09f35ce0fb9aac63625251bbf0ce1cf00a5f6ef89b65bf",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "generation_cost_estimate_usd": 0.0,
+            "latency_ms": 16.46,
+            "input_breakdown_estimate": {
+              "tokenizer": "cl100k_base",
+              "estimated": true,
+              "parts": {
+                "system": 55,
+                "template": 4,
+                "context": 6,
+                "history": 1,
+                "question": 31,
+                "schema": 916
+              },
+              "compiled_input_tokens": 86,
+              "note": "Parts are estimates, not an exact partition of provider billing."
+            },
+            "agrees_with_reference": true
+          },
+          {
+            "id": "B189",
+            "feature": "trip_intake",
+            "kind": "near_repeat",
+            "user_id": "benchmark-user-4",
+            "prompt_version": 1,
+            "model": "offline-simulated-model",
+            "cache_layer": "semantic",
+            "cache_error": null,
+            "similarity": 1.0,
+            "matched_text": "Mình muốn đi từ TP.HCM đến Hà Nội, thích biển và ăn uống, lịch chill.",
+            "query": "Xin giúp mình đi từ TP.HCM đến Hà Nội, lịch chill, thích biển và ăn uống.",
+            "output": {
+              "origin": "TP.HCM",
+              "destination": "Hà Nội",
+              "departure_date": null,
+              "return_date": null,
+              "duration_days": null,
+              "travelers": null,
+              "total_budget": null,
+              "interests": [
+                "biển",
+                "ẩm thực"
+              ],
+              "travel_pace": "relaxed",
+              "flight_preferences": null,
+              "hotel_preferences": null,
+              "free_text_constraints": [
+                "Xin giúp mình đi từ TP.HCM đến Hà Nội, lịch chill, thích biển và ăn uống."
+              ],
+              "date_is_ambiguous": false
+            },
+            "output_sha256": "6a9e454aa2baed09b43c9dfdb79a6dd39fc532413691ea6cfcd1a18c8322b012",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "generation_cost_estimate_usd": 0.0,
+            "latency_ms": 15.778,
+            "input_breakdown_estimate": {
+              "tokenizer": "cl100k_base",
+              "estimated": true,
+              "parts": {
+                "system": 55,
+                "template": 4,
+                "context": 6,
+                "history": 1,
+                "question": 37,
+                "schema": 916
+              },
+              "compiled_input_tokens": 92,
+              "note": "Parts are estimates, not an exact partition of provider billing."
+            },
+            "agrees_with_reference": true
+          }
+        ]
+      }
+    }
+  }
+}

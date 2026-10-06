@@ -1,0 +1,11 @@
+{
+  "version": "cost-cache-replay-v1",
+  "evaluation_date": "2026-09-17",
+  "sha256": "ed2ccb772dafd486ba67a9005f1c2df89fec47a1e66845733ff6a5a1ff81c748",
+  "requests": 200,
+  "distribution": {"seed": 140, "exact_repeat": 40, "near_repeat": 20},
+  "features": {"trip_intake": 140, "revision_router": 30, "itinerary_planner": 30},
+  "generator": "benchmarks/dataset.py",
+  "evidence_fixture": "evals/planner_case.json",
+  "hash_format": "SHA256 of canonical UTF-8 JSON requests; independent of file line endings"
+}

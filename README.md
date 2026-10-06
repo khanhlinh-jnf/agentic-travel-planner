@@ -102,6 +102,30 @@ Open the app at <http://127.0.0.1:8501>. API documentation is available at <http
 - Langfuse tracing is optional. By default, prompt and output content are not exported (`TELEMETRY_CAPTURE_CONTENT=false`).
 - Trip state is in-memory for this demo; start a new trip after restarting the backend.
 
+## Evaluation
+
+See [evaluation runbook](docs/EVALUATION_RUNBOOK.md) for offline regression checks,
+versioned baselines and Gemini quality experiments. The [implementation plan](docs/EVALUATION_PLAN.md)
+and [50-case review ledger](docs/EVALUATION_DATASET_REVIEW.md) record scope and remaining review.
+
+Cost/caching work: see [runbook](docs/COST_CACHING_RUNBOOK.md) and
+[implementation plan](docs/COST_CACHING_PLAN.md). Run the 200-request offline replay:
+
+```powershell
+python -m benchmarks.runner --output benchmarks/reports/latest
+```
+
+This simulates generation costs and tests output reuse; it makes no model API calls.
+Exact/semantic response caches and daily operating budgets remain disabled by default.
+
+Explicit live OpenAI measurement using the configured key:
+
+```powershell
+python -m benchmarks.openai_runner --workers 6 --max-usd 5 --output benchmarks/reports/openai_live
+```
+
+Live runs record provider usage and include embedding costs; use a fresh output directory each run.
+
 ## Built with
 
 `Streamlit` · `FastAPI` · `LangGraph` · `MCP` · `OpenAI` · `SerpApi` · `Booking.com connector` · `Langfuse`

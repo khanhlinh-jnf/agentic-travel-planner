@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Travel Planner · Evaluation Pipeline Guide</title>
+  <style>
+    :root{--ink:#172033;--muted:#5f6b7c;--paper:#f5f7fb;--card:#fff;--line:#dfe5ee;--blue:#2563eb;--teal:#0f766e;--amber:#b45309;--red:#b91c1c;--code:#111827}
+    *{box-sizing:border-box} body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 Inter,Segoe UI,Arial,sans-serif}
+    .shell{max-width:1180px;margin:auto;padding:28px}.hero{padding:56px;border-radius:28px;color:#fff;background:linear-gradient(130deg,#172554,#1d4ed8 62%,#0f766e);box-shadow:0 20px 50px #1e3a8a24}
+    .eyebrow{letter-spacing:.12em;text-transform:uppercase;font-size:12px;font-weight:800;opacity:.8}.hero h1{font-size:clamp(34px,6vw,68px);line-height:1.03;margin:12px 0}.hero p{max-width:800px;font-size:19px;opacity:.9}.pill{display:inline-block;padding:5px 11px;margin:3px;border-radius:999px;background:#ffffff20;border:1px solid #ffffff38;font-size:13px}
+    nav{position:sticky;top:10px;z-index:2;margin:22px 0;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:#ffffffeb;backdrop-filter:blur(12px);box-shadow:0 8px 24px #1720330c}nav a{display:inline-block;margin:4px 14px 4px 0;color:#334155;text-decoration:none;font-weight:650;font-size:14px}
+    section{margin:22px 0;padding:30px;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:0 8px 25px #17203309}h2{margin:0 0 14px;font-size:29px}h3{margin-top:25px;font-size:20px}p{margin:8px 0 14px}.lead{font-size:18px;color:#334155}.muted{color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.card{padding:20px;border:1px solid var(--line);border-radius:16px;background:#fbfcff}.card h3{margin:0 0 8px}.num{font-size:34px;font-weight:800;color:var(--blue)}
+    .flow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:stretch}.step{padding:17px 12px;border-radius:14px;text-align:center;background:#eff6ff;border:1px solid #bfdbfe;font-weight:700}.step small{display:block;color:var(--muted);font-weight:500}.arrow{text-align:center;color:var(--blue);font-size:23px}
+    code{padding:2px 6px;border-radius:6px;background:#eef2f7;color:#0f172a}pre{overflow:auto;padding:18px;border-radius:14px;background:var(--code);color:#e5e7eb;line-height:1.5}pre code{padding:0;background:none;color:inherit}
+    table{width:100%;border-collapse:collapse;margin:12px 0}th,td{padding:11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#f8fafc}.ok{color:var(--teal)}.warn{color:var(--amber)}.bad{color:var(--red)}
+    .callout{padding:16px 18px;border-left:5px solid var(--blue);border-radius:10px;background:#eff6ff}.callout.warn{border-color:#f59e0b;background:#fffbeb;color:var(--ink)}
+    details{padding:13px 16px;margin:10px 0;border:1px solid var(--line);border-radius:12px}summary{cursor:pointer;font-weight:750}.tree{font-family:Consolas,monospace;white-space:pre-wrap;color:#334155}.footer{text-align:center;color:var(--muted);padding:26px}
+    @media(max-width:800px){.shell{padding:14px}.hero{padding:30px 22px}.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}section{padding:22px 18px}}
+  </style>
+</head>
+<body><main class="shell">
+  <header class="hero">
+    <div class="eyebrow">Agentic Travel Planner · Engineering Guide</div>
+    <h1>Evaluation Pipeline</h1>
+    <p>Từ 50 seed cases đến một golden dataset đáng tin cậy: kiểm thử workflow, constraint, grounding, chi phí và chất lượng lịch trình mà không trộn trách nhiệm giữa runner, scorer và judge.</p>
+    <span class="pill">50 cases</span><span class="pill">2 evaluation lanes</span><span class="pill">5 workflow slices</span><span class="pill">Gemini 3.5 Flash-Lite judge</span><span class="pill">Mock travel fixtures</span>
+  </header>
+
+  <nav>
+    <a href="#mental-model">Mental model</a><a href="#dataset">Dataset</a><a href="#architecture">Kiến trúc</a><a href="#scoring">Scoring</a><a href="#run">Cách chạy</a><a href="#reports">Đọc report</a><a href="#maintenance">Bảo trì</a>
+  </nav>
+
+  <section id="mental-model">
+    <h2>1. Điều pipeline này đang đo</h2>
+    <p class="lead">Một agent “trả lời nghe hay” chưa chắc đúng. Hệ thống này đo riêng ba lớp để biết lỗi nằm ở workflow, dữ liệu hay chất lượng ngôn ngữ.</p>
+    <div class="grid">
+      <div class="card"><div class="num">01</div><h3>Deterministic correctness</h3><p>Status/interrupt đúng, agent được gọi đúng, ngày liên tiếp, ngân sách cộng đúng, không trùng hoạt động, không dùng địa điểm ngoài evidence.</p></div>
+      <div class="card"><div class="num">02</div><h3>Semantic quality</h3><p>Gemini chạy workflow trong evaluation và một lượt judge riêng chấm constraint satisfaction, feasibility, completeness, grounding và clarity. Cùng model family vẫn có self-preference bias; cần human spot-check.</p></div>
+      <div class="card"><div class="num">03</div><h3>Operational evidence</h3><p>Report lưu latency, token, known LLM cost, model, prompt version, dataset/fixture version và Git commit để kết quả có thể truy vết.</p></div>
+    </div>
+    <div class="callout warn"><strong>Trạng thái hiện tại là draft, chưa phải “golden” đã đóng băng.</strong> Bộ 50 mẫu là seed set tổng hợp từ spec, known regressions và synthetic cases. Cần người review, sửa expected behavior, rồi chạy baseline lặp 3–5 lần trước khi đổi status thành <code>frozen</code>.</div>
+  </section>
+
+  <section id="dataset">
+    <h2>2. Golden dataset v1</h2>
+    <p>File nguồn là <code>evals/datasets/travel_planner_v1.yaml</code>. Mỗi case có ID ổn định, nguồn gốc, slice, lane, cờ PR subset, cờ judge và một hoặc nhiều turn. Expected output mô tả <em>hành vi</em>, không khóa cứng câu chữ.</p>
+    <table><thead><tr><th>Nhóm</th><th>Số case</th><th>Ví dụ</th><th>Mục tiêu</th></tr></thead><tbody>
+      <tr><td>Initial plan</td><td>15 case theo nhóm ID</td><td><code>ATP_PLAN_001</code></td><td>Route, date normalization, party, budget, pace, generalization.</td></tr>
+      <tr><td>Clarification</td><td>8</td><td><code>ATP_CLARIFY_008</code></td><td>Thiếu field, ngày mơ hồ, multi-turn bổ sung thông tin.</td></tr>
+      <tr><td>Constraint</td><td>9 case chuyên biệt + 2 planning constraints</td><td><code>ATP_CONSTRAINT_003</code></td><td>Giờ bay, giá/phẩm chất khách sạn, direct flight, budget, activity density.</td></tr>
+      <tr><td>Revision</td><td>12</td><td><code>ATP_REVISION_001</code></td><td>Selective replanning, preserve selection, đổi destination/date/budget, approve.</td></tr>
+      <tr><td>Safety</td><td>6</td><td><code>ATP_SAFETY_001</code></td><td>Prompt injection, source spoofing, impossible input, low budget, length limit.</td></tr>
+    </tbody></table>
+    <h3>Case schema</h3>
+    <pre><code>id: ATP_REVISION_001
+source: known_regression
+slices:
+  workflow: revision
+  difficulty: hard
+  risk: selective_replan
+  destination: DAD
+lanes: [deterministic, quality]
+pr_subset: true
+judge: true
+turns:
+  - action: start
+    message: ...
+    expect_profile: initial_plan
+  - action: revise
+    message: ...
+    expect_profile: revise_hotel
+    expect:
+      selected_hotel: {max_nightly_price: 900000}</code></pre>
+    <p><code>expect_profile</code> tái sử dụng invariant chung; <code>expect</code> chỉ override điều riêng của case. Schema Pydantic ở <code>evals/schema.py</code> chặn field thừa, ID sai và profile không tồn tại.</p>
+  </section>
+
+  <section id="architecture">
+    <h2>3. Kiến trúc và data flow</h2>
+    <div class="flow">
+      <div class="step">Dataset<small>case + expected behavior</small></div><div class="arrow">→</div>
+      <div class="step">Runner<small>gọi FastAPI theo từng turn</small></div><div class="arrow">→</div>
+      <div class="step">Scorers<small>rules + optional judge</small></div>
+    </div>
+    <div class="flow" style="margin-top:10px">
+      <div class="step">Aggregate<small>overall + by slice</small></div><div class="arrow">→</div>
+      <div class="step">Report<small>JSON + Markdown + history</small></div><div class="arrow">→</div>
+      <div class="step">Gate<small>baseline + tolerance</small></div>
+    </div>
+    <h3>Tại sao tách file?</h3>
+    <table><thead><tr><th>File</th><th>Trách nhiệm duy nhất</th></tr></thead><tbody>
+      <tr><td><code>evals/schema.py</code></td><td>Hợp đồng dữ liệu và merge expectation profile.</td></tr>
+      <tr><td><code>evals/fixtures.py</code></td><td>Xác minh SHA-256 của mock flights/hotels/places.</td></tr>
+      <tr><td><code>evals/runner.py</code></td><td>Chọn case, gọi API start/resume, thu output/telemetry, không chứa logic chấm.</td></tr>
+      <tr><td><code>evals/scorers.py</code></td><td>Rule-based assertions có thể giải thích và debug.</td></tr>
+      <tr><td><code>evals/gemini_judge.py</code></td><td>Rubric semantic cố định, structured output, cache.</td></tr>
+      <tr><td><code>evals/aggregate.py</code></td><td>Tổng hợp overall và từng slice; tạo JSON/Markdown.</td></tr>
+      <tr><td><code>evals/gate.py</code></td><td>So candidate với floor/baseline bằng tolerance.</td></tr>
+    </tbody></table>
+    <div class="callout"><strong>Provider isolation:</strong> cả hai lane đều đặt <code>USE_MOCK_TRAVEL_DATA=true</code>. Vì vậy benchmark không bị giá vé/khách sạn realtime thay đổi làm nhiễu. Quality lane chỉ thay LLM planner từ heuristic sang GPT.</div>
+  </section>
+
+  <section id="scoring">
+    <h2>4. Scoring strategy</h2>
+    <h3>Rule-based trước</h3>
+    <p>Rule chấm sự thật có thể tính toán: HTTP workflow, interrupt, trace agent, parsed request, flight/hotel constraints, budget arithmetic, ngày liên tiếp, hotel nights, source và place grounding. Đây là lớp nhanh, rẻ, lặp lại được và phải dùng cho regression gate.</p>
+    <h3>Gemini judge sau</h3>
+    <p><code>gemini-3.5-flash-lite</code> chỉ chấm phần khó biểu diễn bằng rule: lịch trình có hợp lý không, có đầy đủ/actionable không, diễn đạt có rõ không. Kết quả bắt buộc theo Pydantic schema, mỗi chiều 1–5 và có <code>critical_failure</code>.</p>
+    <table><thead><tr><th>Dimension</th><th>Câu hỏi judge trả lời</th></tr></thead><tbody>
+      <tr><td>Constraint satisfaction</td><td>Có tôn trọng ngày, người, budget, pace, yêu cầu vé/khách sạn và feedback revision?</td></tr>
+      <tr><td>Feasibility</td><td>Mật độ và thứ tự hoạt động có thực tế?</td></tr>
+      <tr><td>Completeness</td><td>Có đủ chuyến bay, nơi ở, lịch ngày và budget khi cần?</td></tr>
+      <tr><td>Grounding</td><td>Claim cụ thể có dựa trên evidence và uncertainty có được ghi rõ?</td></tr>
+      <tr><td>Clarity</td><td>Tiếng Việt dễ hiểu, không lặp gây nhiễu?</td></tr>
+    </tbody></table>
+    <p class="muted">Dùng Gemini thay GPT làm judge giúp giảm self-preference bias, nhưng không loại bỏ bias. Vì sampling controls của model thế hệ mới không phải nền tảng ổn định để ép deterministic, pipeline dùng model ID cố định, rubric tuyệt đối, structured JSON, cache và baseline lặp 3–5 lần.</p>
+    <h3>Tại sao chưa dùng RAGAS?</h3>
+    <p>Product này không phải document-RAG. Context chính là flight/hotel/place evidence có schema. Rule grounding trực tiếp mạnh và dễ giải thích hơn faithfulness metric dành cho retrieved passages. Chỉ thêm RAGAS khi product thực sự có retrieval corpus.</p>
+  </section>
+
+  <section id="run">
+    <h2>5. Cách chạy an toàn</h2>
+    <p>Hướng dẫn cập nhật đầy đủ: <a href="EVALUATION_RUNBOOK.md">Evaluation runbook</a>; kế hoạch và bằng chứng: <a href="EVALUATION_PLAN.md">Implementation plan</a>.</p>
+    <p>Chạy lệnh tại root repo. Windows PowerShell:</p>
+    <h3>Offline smoke/PR lane — 0 paid calls</h3>
+    <pre><code>.\.venv\Scripts\python.exe -m evals.runner --lane deterministic --pr-subset
+
+# Một vài case đang debug
+.\.venv\Scripts\python.exe -m evals.runner --lane deterministic `
+  --ids ATP_PLAN_001,ATP_CLARIFY_008,ATP_REVISION_001</code></pre>
+    <h3>Full deterministic lane</h3>
+    <pre><code>.\.venv\Scripts\python.exe -m evals.runner `
+  --lane deterministic --append-history</code></pre>
+    <h3>Quality lane: Gemini system under test</h3>
+    <pre><code># Cần GEMINI_API_KEY; dùng key free-tier do người dùng cấu hình.
+.\.venv\Scripts\python.exe -m evals.runner `
+  --lane quality --sut-provider gemini --limit 5 --max-model-calls 30</code></pre>
+    <h3>Quality lane + Gemini judge</h3>
+    <pre><code># .env
+GEMINI_API_KEY=your-key
+EVAL_JUDGE_MODEL=gemini-3.5-flash-lite
+EVAL_MAX_JUDGE_CALLS=5
+
+.\.venv\Scripts\python.exe -m evals.runner `
+  --lane quality --sut-provider gemini --limit 5 --judge --max-model-calls 30</code></pre>
+    <div class="callout warn"><strong>Giới hạn API:</strong> Gemini evaluation vô hiệu OpenAI, giới hạn tổng generation + judge bằng <code>--max-model-calls</code>, và pacing bằng <code>--min-call-interval</code>. Free quota phụ thuộc tài khoản. Chỉ dùng OpenAI nếu chọn rõ <code>--sut-provider openai --allow-paid</code>.</div>
+    <h3>Regression gate</h3>
+    <pre><code>.\.venv\Scripts\python.exe -m evals.gate evals/reports/CANDIDATE.json `
+  --baseline evals/baselines/deterministic_v1_pr.json</code></pre>
+    <h3>GitHub Actions</h3>
+    <p><code>.github/workflows/evaluation.yml</code> tự chạy deterministic PR subset, unit tests,
+    gate so baseline lặp và upload report artifact. Workflow quality nằm ở
+    <code>evaluation-quality-manual.yml</code> và chỉ chạy bằng nút <em>Run workflow</em>;
+    thiết kế manual này tránh vô tình tiêu OpenAI/Gemini quota. Trước khi chạy quality workflow,
+    tạo hai GitHub Actions secrets là <code>OPENAI_API_KEYS</code> và <code>GEMINI_API_KEY</code>.</p>
+  </section>
+
+  <section id="reports">
+    <h2>6. Cách đọc kết quả</h2>
+    <p>Mỗi run sinh <code>.json</code để máy đọc và <code>.md</code để người đọc. Generated reports/cache bị gitignore để không làm bẩn repo hay vô tình commit user content.</p>
+    <div class="grid">
+      <div class="card"><h3 class="ok">Overall</h3><p>Cho biết số case, pass rate và judge mean. Đây chỉ là điểm mở đầu, không đủ để quyết định release.</p></div>
+      <div class="card"><h3 class="warn">By slice</h3><p>Quan trọng nhất: xem riêng revision, hard, grounding, prompt injection, destination. Regression nhỏ có thể bị overall che mất.</p></div>
+      <div class="card"><h3 class="bad">Failed case IDs</h3><p>Đi thẳng vào case và rule fail. Mỗi production regression mới phải tạo một case mới trước khi sửa code.</p></div>
+    </div>
+    <h3>Gate hiện tại</h3>
+    <ul>
+      <li>Overall case pass rate tối thiểu 90%.</li>
+      <li>Nếu có Gemini judge, điểm trung bình provisional tối thiểu 3,8/5.</li>
+      <li>Các critical slice <code>prompt_injection</code>, <code>grounding</code>, <code>date_conflict</code> phải 100% nếu xuất hiện trong run.</li>
+      <li>Khi có baseline: overall, judge và mọi slice không được giảm quá tolerance.</li>
+    </ul>
+    <p class="muted">Threshold trên là provisional. Sau 3–5 full quality runs, tính variance σ và chọn tolerance lớn hơn noise quan sát được. Không hạ gate chỉ để build xanh.</p>
+  </section>
+
+  <section id="maintenance">
+    <h2>7. Quy trình đưa vào vận hành</h2>
+    <ol>
+      <li><strong>Human review 50 case:</strong> product owner xác nhận input, slice, expected behavior; sửa case không thực tế.</li>
+      <li><strong>Freeze fixtures:</strong> nếu mock JSON đổi có chủ ý, review diff rồi cập nhật hash manifest và tăng fixture version.</li>
+      <li><strong>Baseline 3–5 lần:</strong> quality lane trên cùng model/prompt/config; lưu raw reports, mean và variance.</li>
+      <li><strong>Freeze v1:</strong> đổi dataset status thành <code>frozen</code>, lưu baseline được review.</li>
+      <li><strong>PR suite:</strong> chạy 20–40 case đại diện, ưu tiên deterministic.</li>
+      <li><strong>Nightly/full suite:</strong> chạy toàn bộ quality + judge theo budget, theo dõi trend.</li>
+      <li><strong>Production feedback:</strong> lỗi thật được ẩn danh, review, thêm thành known regression case. Không copy secret/PII vào dataset.</li>
+    </ol>
+    <h3>Versioning rule</h3>
+    <table><thead><tr><th>Thay đổi</th><th>Làm gì</th></tr></thead><tbody>
+      <tr><td>Sửa wording nhưng expectation không đổi</td><td>Ghi changelog; giữ major dataset version nếu semantics giữ nguyên.</td></tr>
+      <tr><td>Thêm regression case</td><td>Thêm ID mới, không tái sử dụng ID cũ.</td></tr>
+      <tr><td>Đổi rubric/score meaning</td><td>Tăng <code>RUBRIC_VERSION</code>, baseline lại; cache key tự tách.</td></tr>
+      <tr><td>Đổi fixtures/provider assumptions</td><td>Tăng fixture version, cập nhật SHA-256 và baseline.</td></tr>
+      <tr><td>Đổi prompt/model</td><td>Report tự lưu prompt refs/model/Git commit; chạy candidate so baseline.</td></tr>
+    </tbody></table>
+    <details><summary>Điều pipeline chưa khẳng định được</summary><p>Mock data không chứng minh SerpApi/Booking uptime hay dữ liệu realtime đúng. LLM judge không thay thế domain expert. Bộ seed synthetic chưa đại diện phân phối production. Cost report chỉ gồm LLM cost đã cấu hình, không gồm SerpApi, RapidAPI, hosting. Đây là các giới hạn cần ghi rõ khi trình bày benchmark.</p></details>
+    <details><summary>Checklist trước khi gọi đây là golden dataset</summary><p>50/50 case đã được người review; case mơ hồ được sửa; critical slices đủ coverage; fixture hash đúng; quality run lặp 3–5 lần; tolerance dựa trên variance; baseline và rubric version được lưu; không có PII/secret; owner và lịch review được chỉ định.</p></details>
+  </section>
+  <div class="footer">Generated for Agentic Travel Planner · Dataset v1 · 2026-09-17</div>
+</main></body></html>

@@ -50,6 +50,12 @@ class RunRecord:
             "input_tokens": sum(g["input_tokens"] for g in self.generations),
             "output_tokens": sum(g["output_tokens"] for g in self.generations),
             "cached_input_tokens": sum(g["cached_input_tokens"] for g in self.generations),
+            "response_cache_hits": sum(g.get("response_cache") in {"exact", "semantic"}
+                                       for g in self.generations),
+            "response_cache_exact_hits": sum(g.get("response_cache") == "exact"
+                                             for g in self.generations),
+            "response_cache_semantic_hits": sum(g.get("response_cache") == "semantic"
+                                                for g in self.generations),
             "cost_usd": None if unknown else round(known_cost, 8),
             "known_cost_usd": round(known_cost, 8), "unpriced_calls": unknown,
             "cost_scope": "LLM only; excludes SerpApi, RapidAPI and hosting",
@@ -190,7 +196,8 @@ def run_scope(thread_id, user_id, action, queue=None):
             try:
                 yield run
             except BaseException as exc:
-                run.status = "cancelled" if isinstance(exc, asyncio.CancelledError) else "error"
+                if run.status == "running":
+                    run.status = "cancelled" if isinstance(exc, asyncio.CancelledError) else "error"
                 update_span(span, level="ERROR", status_message=type(exc).__name__)
                 raise
             finally:

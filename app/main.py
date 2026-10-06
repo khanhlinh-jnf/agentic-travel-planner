@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import router as trips_router
 from app.config import settings
+from app.services.model_pipeline import close_cache_services
 from app.services.observability import langfuse_client
 
 logging.basicConfig(
@@ -20,6 +21,7 @@ logging.basicConfig(
 @asynccontextmanager
 async def lifespan(app):
     yield
+    await asyncio.to_thread(close_cache_services)
     client = langfuse_client()
     if client:
         try:

@@ -48,19 +48,19 @@ def city_code(value: str) -> str:
 
 @lru_cache(maxsize=1)
 def _flight_templates() -> list[dict]:
-    path = settings.project_root / "data" / "mock_flights.json"
+    path = settings.mock_data_dir / "mock_flights.json"
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 @lru_cache(maxsize=1)
 def _hotel_templates() -> list[dict]:
-    path = settings.project_root / "data" / "mock_hotels.json"
+    path = settings.mock_data_dir / "mock_hotels.json"
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 @lru_cache(maxsize=1)
 def _place_templates() -> list[dict]:
-    path = settings.project_root / "data" / "mock_places.json"
+    path = settings.mock_data_dir / "mock_places.json"
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -153,7 +153,10 @@ def search_flights_mock(
                 origin=destination,
                 destination=origin,
                 travel_date=return_date,
-                departure_time=time(hour=17, minute=(index - 1) * 20),
+                departure_time=(
+                    datetime.combine(return_date, time(hour=17))
+                    + timedelta(minutes=(index - 1) * 20)
+                ).time(),
                 arrival_time=None,
                 duration_minutes=item.get("duration_minutes"),
                 price_per_person=return_price,

@@ -1,0 +1,24 @@
+version: 1
+name: built_in_mock_v1
+description: Frozen references used by the deterministic travel-provider adapter.
+files:
+  - data/mock_flights.json
+  - data/mock_hotels.json
+  - data/mock_places.json
+sha256:
+  data/mock_flights.json: 4daf02dfd7e8f0e5f4e2c19830e05d903ecf43882f8428087a2ee1ba0bc48c20
+  data/mock_hotels.json: 3793cecafb07a9183c415cf6557f15d809d10526633e0e2eaa52afe3b06ab196
+  data/mock_places.json: ee40fc4c46714cdaa7266d833cbe8db1de8e715b7ec56a567a2234371458fc25
+allowed_place_names:
+  DAD:
+    - Bãi biển Mỹ Khê
+    - Bảo tàng Điêu khắc Chăm Đà Nẵng
+    - Mì Quảng Bà Mua
+    - Chợ Hàn
+  PQC:
+    - Chợ đêm Phú Quốc
+  NRT:
+    - Sensō-ji
+  ANY:
+    - Điểm tham quan trung tâm
+    - Quán ăn địa phương được đánh giá tốt
