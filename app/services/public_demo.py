@@ -1,6 +1,7 @@
 """Anonymous visitor capability and bounded admission for the public portfolio demo."""
 
 import asyncio
+import hashlib
 from collections import deque
 from contextvars import ContextVar
 from time import monotonic
@@ -28,7 +29,8 @@ class PublicDemoMiddleware:
             return await self.app(scope, receive, send)
         raw = dict(scope.get("headers", [])).get(b"x-visitor-id", b"").decode("ascii", "ignore")
         try:
-            identity = str(UUID(raw)) if raw else None
+            # Persist only an irreversible owner identifier, never the bearer token.
+            identity = hashlib.sha256(str(UUID(raw)).encode()).hexdigest() if raw else None
         except ValueError:
             identity = None
         if settings.public_demo and identity is None:
@@ -54,7 +56,9 @@ class PublicDemoMiddleware:
                         )
                     if not await database.reserve_public_action():
                         return await JSONResponse(
-                            {"detail": "Bản demo hết lượt hôm nay. Bạn có thể xem kế hoạch đã lưu."},
+                            {"detail": (
+                                "Bản demo hết lượt hôm nay. Bạn vẫn xem được kế hoạch đã lưu."
+                            )},
                             429, headers={"Retry-After": "3600"},
                         )(scope, receive, send)
                     self.active += 1

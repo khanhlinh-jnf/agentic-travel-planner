@@ -305,6 +305,8 @@ def record_usage(response, *, model, prompt, error=None) -> dict:
 
 
 async def lookup_run(thread_id, user_id, action, operation, **kwargs):
+    from app.services import database
+
     with run_scope(thread_id, user_id, action) as run:
         try:
             result = await operation(**kwargs)
@@ -314,6 +316,8 @@ async def lookup_run(thread_id, user_id, action, operation, **kwargs):
         except Exception:
             run.status = "error"
             raise
+        finally:
+            await database.save_run(thread_id, run.summary())
     return result
 
 

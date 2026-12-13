@@ -140,7 +140,9 @@ export function usePlanner(connected = true) {
       setResult(value)
       setError('')
       setStale(false)
-      store(value, messages)
+      const recoveredChat = value.messages?.length ? value.messages : messages
+      setMessages(recoveredChat)
+      store(value, recoveredChat)
       window.location.hash = `/trip/${id}`
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không tìm thấy chuyến đi.')
@@ -162,6 +164,7 @@ export function usePlanner(connected = true) {
       setResult(saved?.result || null)
       setMessages(saved?.messages || [])
       setStale(true)
+      if (!connected) return
       try {
         const value = await request<TripResponse>(`/api/trips/${id}`)
         if (generation !== loadGeneration.current) return
@@ -180,7 +183,7 @@ export function usePlanner(connected = true) {
         )
       }
     },
-    [result?.thread_id, stale],
+    [result?.thread_id, stale, connected],
   )
 
   return {
@@ -198,13 +201,17 @@ export function usePlanner(connected = true) {
     recover,
     loadTrip,
     removeTrip: async (id: string) => {
+      setStorageError('')
       try {
         await request(`/api/trips/${id}`, undefined, undefined, 'DELETE')
         setTrips((current) => current.filter((trip) => trip.id !== id))
+        return true
       } catch (cause) {
         if (cause instanceof ApiError && cause.status === 404) {
           setTrips((current) => current.filter((trip) => trip.id !== id))
+          return true
         } else setStorageError('Chưa xóa được chuyến đi trên máy chủ. Hãy thử lại khi có kết nối.')
+        return false
       }
     },
     dismissError: () => setError(''),

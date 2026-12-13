@@ -56,7 +56,12 @@ function Application() {
       {page === 'workspace' ? (
         <Workspace planner={planner} />
       ) : page === 'trips' ? (
-        <MyTrips trips={planner.trips} onRemove={planner.removeTrip} />
+        <MyTrips
+          trips={planner.trips}
+          onRemove={planner.removeTrip}
+          durable={capabilities?.trip_persistence === 'postgres'}
+          error={planner.storageError}
+        />
       ) : (
         <Discover
           onStart={(message) => void planner.start(message)}
@@ -89,7 +94,8 @@ function Application() {
               <ShieldCheck size={20} />
               <p>
                 <strong>Duyệt kế hoạch không đặt chỗ</strong>Ứng dụng không thanh toán, giữ vé hoặc
-                đặt phòng. Chuyến đi được lưu trên trình duyệt, không đồng bộ tài khoản.
+                đặt phòng. Quyền truy cập chuyến đi gắn với trình duyệt này, chưa có đồng bộ tài
+                khoản.
               </p>
             </div>
             {capabilities && (

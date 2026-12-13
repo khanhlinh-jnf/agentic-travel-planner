@@ -39,6 +39,14 @@ def test_plan_review_restores_after_pool_shutdown_and_remains_editable(postgres)
         assert original["interrupt"]["kind"] == "plan_review"
         assert len(original["messages"]) == 2
         assert original["observability"]["runs"]
+        assert owner["X-Visitor-ID"] not in created.text
+        flight = original["state"]["flight_options"][0]
+        lookup = client.post(f"/api/trips/{thread_id}/flight-booking-options", json={
+            "option_id": flight["id"],
+        })
+        assert lookup.status_code == 200, lookup.text
+        original = client.get(f"/api/trips/{thread_id}").json()
+        assert original["observability"]["runs"][-1]["action"] == "flight_lookup"
     assert not database.enabled()
     observability._history.pop(thread_id, None)
     with TestClient(app, headers=owner) as restarted:

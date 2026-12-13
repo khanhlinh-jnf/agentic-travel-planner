@@ -195,3 +195,21 @@ async def test_provider_error_reaches_api_with_safe_status(monkeypatch):
         await _execute_graph("gemini-http", "gemini-user", "start", {})
     assert error.value.status_code == 429
     assert error.value.detail == "Gemini quota"
+
+
+@pytest.mark.asyncio
+async def test_runtime_rotates_three_clients_without_extra_provider_attempts(gemini_runtime):
+    configured, _, calls, options = gemini_runtime
+    configured.gemini_api_keys = "second-test-key,third-test-key"
+    with run_scope("three-keys", "fake-user", "start") as run:
+        for index in range(3):
+            result = llm._managed_parse("trip_intake", TripRequestPatch, {
+                "today": "2099-01-01", "current_request": "{}",
+                "user_message": f"2 people, request {index}",
+            })
+            assert result.travelers == 2
+        assert run.llm_calls == 3
+    assert len(calls) == 3
+    assert [option["api_key"] for option in options] == [
+        "second-test-key", "third-test-key", "test-google-key",
+    ]

@@ -147,10 +147,11 @@ def _gemini_generate(messages, schema, model, cap):
     client = None
     try:
         client = _gemini_client()
+        _record_live_call()
         response = client.models.generate_content(
             model=model, contents=contents, config=config
         )
-    except LLMConfigurationError:
+    except LLMProviderError:
         raise
     except Exception as exc:
         code = getattr(exc, "code", None)
@@ -223,7 +224,6 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
     }
     if prompt.fallback_reason:
         emit(name, "fallback", kind="prompt", detail=prompt.fallback_reason)
-    _record_live_call()
     started = perf_counter()
     with observation(
         name, "generation", model=model, metadata=metadata,
@@ -234,6 +234,7 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
             if settings.llm_provider == "gemini":
                 response = _gemini_generate(messages, schema, model, cap)
             else:
+                _record_live_call()
                 response = _client().chat.completions.parse(
                     model=model, messages=messages, response_format=schema,
                     max_completion_tokens=cap,
