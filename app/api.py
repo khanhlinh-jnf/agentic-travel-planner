@@ -18,12 +18,23 @@ from app.config import settings
 from app.graph import travel_graph
 from app.mcp.providers.service import get_flight_booking_options, get_hotel_detail
 from app.schemas import FlightOption, HotelOption, TripRequest, WorkflowMetrics
-from app.services import quota
+from app.services import database, quota
 from app.services.cost_control import BudgetExceeded
+from app.services.llm_errors import LLMProviderError
 from app.services.observability import history, lookup_run, run_scope, thread_lock
+from app.services.public_demo import visitor_id
 
 router = APIRouter(prefix="/api/trips", tags=["travel-planner"])
 _stream_queue: ContextVar[Any] = ContextVar("stream_queue", default=None)
+
+
+async def _owned_snapshot(thread_id):
+    snapshot = await travel_graph.aget_state(_config(thread_id))
+    if not snapshot.values or (
+        settings.public_demo and snapshot.values.get("user_id") != visitor_id.get()
+    ):
+        raise HTTPException(status_code=404, detail="Trip thread not found")
+    return snapshot
 
 
 async def _execute_graph(thread_id, user_id, action, value):
@@ -48,9 +59,15 @@ async def _execute_graph(thread_id, user_id, action, value):
             except BudgetExceeded as exc:
                 run.status = "budget_exceeded"
                 raise HTTPException(status_code=429, detail=str(exc)) from exc
+            except LLMProviderError as exc:
+                run.status = "error"
+                raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
             except Exception:
                 run.status = "error"
                 raise
+            finally:
+                # Preserve real usage and task events across service restarts, including failures.
+                await database.save_run(thread_id, run.summary())
     return result
 
 
@@ -100,7 +117,7 @@ class StartTripRequest(BaseModel):
 
 class ResumeTripRequest(BaseModel):
     action: str | None = None
-    message: str = ""
+    message: str = Field(default="", max_length=4000)
     selected_flight_id: str | None = None
     hotel_selection_ids: list[str] = Field(default_factory=list)
 
@@ -132,13 +149,15 @@ def _interrupt_payload(result: dict[str, Any]) -> dict[str, Any] | None:
     return _jsonable(value)
 
 
-def _response(thread_id: str, result: dict[str, Any]) -> dict[str, Any]:
+async def _response(thread_id: str, result: dict[str, Any]) -> dict[str, Any]:
     state = {key: _jsonable(value) for key, value in result.items() if key != "__interrupt__"}
     pending = _interrupt_payload(result)
     if pending:
         status = "awaiting_input"
     else:
         status = state.get("status", "running")
+    stored = await database.session(thread_id)
+    runs = stored["runs"] if stored else history(thread_id)
     return {
         "thread_id": thread_id,
         "status": status,
@@ -146,18 +165,52 @@ def _response(thread_id: str, result: dict[str, Any]) -> dict[str, Any]:
         "interrupt": pending,
         "state": state,
         "observability": {
-            "runs": history(thread_id),
-            "latest": history(thread_id)[-1] if history(thread_id) else None,
+            "runs": runs,
+            "latest": runs[-1] if runs else None,
         },
+        "messages": stored["messages"] if stored else [],
     }
+
+
+async def _save_turn(thread_id, result, message):
+    pending = _interrupt_payload(result)
+    if pending and pending.get("kind") == "clarification":
+        reply = "\n".join([pending.get("message", ""), *pending.get("questions", [])])
+    elif result.get("status") == "completed":
+        reply = "Kế hoạch đã được duyệt. Bạn có thể xem lại trong Chuyến đi của tôi."
+    elif result.get("status") == "needs_human":
+        reply = "Chưa thể hoàn tất kế hoạch. Hãy kiểm tra thông tin trong lịch trình."
+    else:
+        reply = "Kế hoạch đã sẵn sàng để bạn xem và điều chỉnh."
+    await database.append_turn(thread_id, message, reply)
+
+
+@router.get("")
+async def list_trips():
+    identity = visitor_id.get()
+    if not identity:
+        raise HTTPException(status_code=401, detail="Missing browser visitor ID")
+    trips = []
+    for row in await database.sessions(identity):
+        try:
+            result = await get_trip(row["thread_id"])
+        except HTTPException as exc:
+            if exc.status_code == 404:
+                continue
+            raise
+        trips.append({"id": row["thread_id"], "updated": row["updated_at"].isoformat(),
+                      "result": result, "messages": result["messages"]})
+    return {"trips": trips}
 
 
 @router.post("/start")
 async def start_trip(payload: StartTripRequest) -> dict[str, Any]:
     thread_id = str(uuid4())
+    user_id = visitor_id.get() or payload.user_id
+    await database.register_trip(thread_id, user_id)
     initial_state = {
         "thread_id": thread_id,
-        "user_id": payload.user_id,
+        "user_id": user_id,
         "raw_request": payload.message,
         "errors": [],
         "warnings": [],
@@ -165,19 +218,20 @@ async def start_trip(payload: StartTripRequest) -> dict[str, Any]:
         "metrics": WorkflowMetrics(),
     }
     try:
-        result = await _execute_graph(thread_id, payload.user_id, "start", initial_state)
+        result = await _execute_graph(thread_id, user_id, "start", initial_state)
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(
             status_code=500, detail=f"Workflow failed: {type(exc).__name__}"
         ) from exc
-    return _response(thread_id, result)
+    await _save_turn(thread_id, result, payload.message)
+    return await _response(thread_id, result)
 
 
 @router.post("/{thread_id}/resume")
 async def resume_trip(thread_id: str, payload: ResumeTripRequest) -> dict[str, Any]:
-    snapshot = await travel_graph.aget_state(_config(thread_id))
+    snapshot = await _owned_snapshot(thread_id)
     if not snapshot.values:
         raise HTTPException(status_code=404, detail="Trip thread not found")
 
@@ -202,7 +256,8 @@ async def resume_trip(thread_id: str, payload: ResumeTripRequest) -> dict[str, A
         raise HTTPException(
             status_code=500, detail=f"Workflow resume failed: {type(exc).__name__}"
         ) from exc
-    return _response(thread_id, result)
+    await _save_turn(thread_id, result, payload.message or "Duyệt kế hoạch với lựa chọn hiện tại.")
+    return await _response(thread_id, result)
 
 
 @router.post("/start/stream")
@@ -212,7 +267,7 @@ async def start_trip_stream(payload: StartTripRequest):
 
 @router.post("/{thread_id}/resume/stream")
 async def resume_trip_stream(thread_id: str, payload: ResumeTripRequest):
-    snapshot = await travel_graph.aget_state(_config(thread_id))
+    snapshot = await _owned_snapshot(thread_id)
     if not snapshot.values:
         raise HTTPException(status_code=404, detail="Trip thread not found")
     return _stream(lambda: resume_trip(thread_id, payload))
@@ -220,13 +275,27 @@ async def resume_trip_stream(thread_id: str, payload: ResumeTripRequest):
 
 @router.get("/{thread_id}")
 async def get_trip(thread_id: str) -> dict[str, Any]:
-    snapshot = await travel_graph.aget_state(_config(thread_id))
+    snapshot = await _owned_snapshot(thread_id)
     if not snapshot.values:
         raise HTTPException(status_code=404, detail="Trip thread not found")
     result = dict(snapshot.values)
     if snapshot.interrupts:
         result["__interrupt__"] = snapshot.interrupts
-    return _response(thread_id, result)
+    return await _response(thread_id, result)
+
+
+@router.delete("/{thread_id}")
+async def delete_trip(thread_id: str):
+    snapshot = await _owned_snapshot(thread_id)
+    if snapshot.values.get("user_id") != visitor_id.get():
+        raise HTTPException(status_code=404, detail="Trip thread not found")
+    lock = thread_lock(thread_id)
+    if lock.locked():
+        raise HTTPException(status_code=409, detail="Trip is already running")
+    async with lock:
+        await travel_graph.checkpointer.adelete_thread(thread_id)
+        await database.execute("DELETE FROM travel_sessions WHERE thread_id = %s", (thread_id,))
+    return {"deleted": True}
 
 
 def _trip_context(snapshot: Any) -> tuple[dict[str, Any], TripRequest]:
@@ -250,7 +319,7 @@ def _lookup_response(thread_id: str, result: Any) -> dict[str, Any]:
 async def flight_booking_options(
     thread_id: str, payload: OptionDetailRequest
 ) -> dict[str, Any]:
-    snapshot = await travel_graph.aget_state(_config(thread_id))
+    snapshot = await _owned_snapshot(thread_id)
     values, request = _trip_context(snapshot)
     flights = [
         option if isinstance(option, FlightOption) else FlightOption.model_validate(option)
@@ -280,7 +349,7 @@ async def flight_booking_options(
 
 @router.post("/{thread_id}/hotel-details")
 async def hotel_details(thread_id: str, payload: OptionDetailRequest) -> dict[str, Any]:
-    snapshot = await travel_graph.aget_state(_config(thread_id))
+    snapshot = await _owned_snapshot(thread_id)
     values, request = _trip_context(snapshot)
     hotels = [
         option if isinstance(option, HotelOption) else HotelOption.model_validate(option)

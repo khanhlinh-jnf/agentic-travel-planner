@@ -24,6 +24,7 @@ from app.services import quota
 from app.services.constraint_patch import apply_revision
 from app.services.cost_control import BudgetExceeded
 from app.services.llm import live_call_count, parse_revision, parse_trip_request
+from app.services.llm_errors import LLMProviderError
 from app.services.observability import instrument_node
 from app.services.validation import clarification_questions, normalize_request, validate_request
 from app.state import TravelState
@@ -86,7 +87,7 @@ async def load_memory_node(state: TravelState) -> dict[str, Any]:
     user_id = state.get("user_id", "demo-user")
     quota.reset(state.get("thread_id", ""))
     return {
-        "user_preferences": load_preferences(user_id),
+        "user_preferences": await asyncio.to_thread(load_preferences, user_id),
         "metrics": state.get("metrics") or WorkflowMetrics(),
         "status": "running",
         "phase": "intake",
@@ -335,7 +336,7 @@ async def planner_agent_node(state: TravelState) -> Command:
         plan = plan.model_copy(
             update={"warnings": list(dict.fromkeys([*state.get("warnings", []), *plan.warnings]))}
         )
-    except BudgetExceeded:
+    except (BudgetExceeded, LLMProviderError):
         raise
     except Exception as exc:
         return Command(
@@ -492,7 +493,7 @@ async def revision_entry_node(state: TravelState) -> Command:
 
 async def save_node(state: TravelState) -> dict[str, Any]:
     preferences = preferences_from_request(state["trip_request"])
-    save_preferences(state.get("user_id", "demo-user"), preferences)
+    await asyncio.to_thread(save_preferences, state.get("user_id", "demo-user"), preferences)
     return {
         "user_preferences": preferences,
         "status": "completed",

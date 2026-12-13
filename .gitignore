@@ -17,3 +17,11 @@ evals/reports/
 .idea/
 .vscode/
 .DS_Store
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
+.taste-skill/
+frontend/.env.local
+frontend/.env.*.local

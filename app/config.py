@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,10 +20,20 @@ class Settings(BaseSettings):
     app_name: str = Field(default="Agentic Travel Planner", alias="APP_NAME")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     api_base_url: str = Field(default="http://127.0.0.1:8000", alias="API_BASE_URL")
+    database_url: str = Field(default="", alias="DATABASE_URL", repr=False)
+    database_required: bool = Field(default=False, alias="DATABASE_REQUIRED")
+    cors_origins: str = Field(
+        default="http://localhost:5173,http://127.0.0.1:5173,http://localhost:8501,http://127.0.0.1:8501",
+        alias="CORS_ORIGINS",
+    )
+    public_demo: bool = Field(default=False, alias="PUBLIC_DEMO")
+    demo_daily_action_limit: int = Field(default=60, ge=1, alias="DEMO_DAILY_ACTION_LIMIT")
+    demo_concurrent_actions: int = Field(default=1, ge=1, le=4, alias="DEMO_CONCURRENT_ACTIONS")
 
     openai_api_keys: str = Field(default="", alias="OPENAI_API_KEYS")
     openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
-    llm_model: str = Field(default="gpt-5.4-mini", alias="LLM_MODEL")
+    llm_provider: Literal["gemini", "openai"] = Field(default="gemini", alias="LLM_PROVIDER")
+    llm_model: str = Field(default="gemini-3.5-flash-lite", alias="LLM_MODEL")
     llm_max_completion_tokens: int = Field(default=3200, alias="LLM_MAX_COMPLETION_TOKENS")
     use_mock_llm: bool = Field(default=False, alias="USE_MOCK_LLM")
 
@@ -61,7 +72,8 @@ class Settings(BaseSettings):
     semantic_embedding_model: str = Field(
         default="gemini-embedding-001", alias="SEMANTIC_EMBEDDING_MODEL"
     )
-    gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+    gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY", repr=False)
+    gemini_api_keys: str = Field(default="", alias="GEMINI_API_KEYS", repr=False)
     cost_budget_enabled: bool = Field(default=False, alias="COST_BUDGET_ENABLED")
     cost_ledger_path: str = Field(default=".cache/spend.sqlite3", alias="COST_LEDGER_PATH")
     cost_daily_cap_usd: float = Field(default=2.0, gt=0, alias="COST_DAILY_CAP_USD")

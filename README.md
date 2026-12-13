@@ -34,11 +34,29 @@ flowchart LR
 |---|---|---|
 | Flights and places | Google Flights / Google Maps via SerpApi MCP | Clearly labelled `mock` data |
 | Hotels | Booking.com via Flightpowers Booking MCP | Clearly labelled `mock` data |
-| Request understanding and itinerary | OpenAI structured output | Deterministic heuristic fallback |
+| Request understanding and itinerary | Gemini structured output (default); OpenAI when explicitly selected | Explicit offline demo mode |
 
 Live and mock evidence are never silently mixed. If a provider fails or a key is missing, the UI marks the fallback source.
 
 ## Quick start
+
+### React interface (recommended local experience)
+
+The new React + TypeScript interface includes Discover, a synchronized assistant/itinerary/map
+workspace, and browser-saved trips. After the Python dependencies below are installed:
+
+```powershell
+cd frontend
+npm ci
+cd ..
+.\.venv\Scripts\python.exe scripts/run_local.py
+```
+
+Open <http://127.0.0.1:5173>. This defaults to real Gemini with simulated travel data;
+add `GEMINI_API_KEY` to `.env` first. Use `--demo` for an offline demo with no model API
+calls, or `--live` to use all configured model/travel provider settings.
+See [frontend setup and browser checks](frontend/README.md) for details. The Streamlit client
+below remains available.
 
 ### 1. Install
 
@@ -59,11 +77,34 @@ USE_MOCK_LLM=true
 USE_MOCK_TRAVEL_DATA=true
 ```
 
-**Live AI and search — add your keys to `.env`**
+For the React launcher, run `python scripts/run_local.py --demo`.
+
+**Live Gemini with simulated travel data — add your key to `.env`**
 
 ```dotenv
-OPENAI_API_KEYS=your-openai-key
+LLM_PROVIDER=gemini
+LLM_MODEL=gemini-3.5-flash-lite
+GEMINI_API_KEY=your-google-ai-studio-key
 USE_MOCK_LLM=false
+USE_MOCK_TRAVEL_DATA=true
+```
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_local.py
+```
+
+The Gemini adapter uses Google structured output, records actual usage (including thinking
+tokens), and reports quota/configuration failures. It never falls back to OpenAI. The home
+page and `GET /api/capabilities` show the active provider, model and data mode. The launcher
+without a mode flag uses Gemini. Use `--demo` to explicitly choose offline mode;
+`--gemini` remains a compatible alias for the default.
+
+To explicitly use OpenAI instead, set `LLM_PROVIDER=openai`, `LLM_MODEL=gpt-5.4-mini`,
+and `OPENAI_API_KEYS` in `.env`, then launch with `--live`.
+
+**Live travel search — add the search provider keys to `.env` and use `--live`**
+
+```dotenv
 LLM_MAX_COMPLETION_TOKENS=3200
 
 USE_MOCK_TRAVEL_DATA=false
@@ -74,7 +115,8 @@ BOOKING_MCP_URL=https://hotels.flightpowers.com/mcp
 RAPIDAPI_KEY=your-rapidapi-key
 ```
 
-Never commit `.env` or API keys. A missing provider does not stop the app; it falls back to labelled mock data.
+Never commit `.env` or API keys. Missing travel providers fall back to labelled mock data.
+Live Gemini requires its own key; a missing key is reported explicitly.
 
 ### 3. Start backend and frontend
 
@@ -128,7 +170,7 @@ Live runs record provider usage and include embedding costs; use a fresh output 
 
 ## Built with
 
-`Streamlit` · `FastAPI` · `LangGraph` · `MCP` · `OpenAI` · `SerpApi` · `Booking.com connector` · `Langfuse`
+`React` · `TypeScript` · `FastAPI` · `LangGraph` · `MCP` · `Gemini` · `OpenAI (optional)` · `Streamlit` · `SerpApi` · `Booking.com connector` · `Langfuse`
 
 ---
 

@@ -1,4 +1,4 @@
-"""Cost-aware OpenAI calls with deterministic offline fallbacks."""
+"""Provider-selected Gemini/OpenAI calls with explicit offline mode."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import re
 from datetime import date, time, timedelta
 from functools import lru_cache
 from time import perf_counter
+from types import SimpleNamespace
 
 from openai import LengthFinishReasonError, OpenAI
 
@@ -24,6 +25,12 @@ from app.schemas import (
     TripRequest,
     TripRequestPatch,
 )
+from app.services.gemini_keys import configured_keys, key_pool
+from app.services.llm_errors import (
+    LLMConfigurationError,
+    LLMProviderError,
+    ModelOutputLimitError,
+)
 from app.services.observability import (
     current_run,
     emit,
@@ -40,13 +47,150 @@ def _client() -> OpenAI:
     return OpenAI(api_key=settings.primary_api_key, max_retries=0, timeout=120)
 
 
+@lru_cache(maxsize=16)
+def _gemini_client_for_key(key):
+    from google import genai
+    from google.genai import types
+
+    return genai.Client(
+        api_key=key,
+        http_options=types.HttpOptions(
+            timeout=120_000, retry_options=types.HttpRetryOptions(attempts=1)
+        ),
+    )
+
+
+_google_clients = []
+
+
+def _gemini_client():
+    pool = key_pool(configured_keys(settings))
+    key = pool.acquire()
+    client = _gemini_client_for_key(key)
+    if client not in _google_clients:
+        _google_clients.append(client)
+    return SimpleNamespace(
+        models=client.models, cool_down=lambda seconds: pool.cool_down(key, seconds)
+    )
+
+
+def _clear_gemini_clients():
+    while _google_clients:
+        _google_clients.pop().close()
+    _gemini_client_for_key.cache_clear()
+    key_pool.cache_clear()
+
+
+# Retain cache reset support used by offline adapter tests.
+_gemini_client.cache_clear = _clear_gemini_clients
+
+
+def close_llm_clients():
+    _clear_gemini_clients()
+    for factory in (_client,):
+        info = getattr(factory, "cache_info", None)
+        if info and info().currsize:
+            try:
+                factory().close()
+            finally:
+                factory.cache_clear()
+
+
 def live_call_count() -> int:
     run = current_run()
     return run.llm_calls if run else 0
 
 
 def live_model_available() -> bool:
-    return bool(settings.primary_api_key)
+    return bool(
+        configured_keys(settings) if settings.llm_provider == "gemini" else settings.primary_api_key
+    )
+
+
+def _use_offline_fallback() -> bool:
+    if settings.use_mock_llm:
+        return True
+    if settings.llm_provider == "gemini" and not live_model_available():
+        raise LLMConfigurationError("Chưa có GEMINI_API_KEY hoặc GEMINI_API_KEYS trong .env.")
+    return not live_model_available()
+
+
+def _model_for_prompt(prompt):
+    model = prompt.config.get("model") or settings.llm_model
+    mismatch = (
+        settings.llm_provider == "gemini" and not model.startswith("gemini-")
+    ) or (settings.llm_provider == "openai" and model.startswith("gemini-"))
+    if mismatch:
+        raise LLMConfigurationError("LLM_MODEL không khớp LLM_PROVIDER. Kiểm tra cấu hình .env.")
+    return model
+
+
+def _gemini_generate(messages, schema, model, cap):
+    from google.genai import types
+
+    system = "\n".join(message["content"] for message in messages if message["role"] == "system")
+    contents = [
+        types.Content(
+            role="model" if message["role"] == "assistant" else "user",
+            parts=[types.Part.from_text(text=message["content"])],
+        )
+        for message in messages if message["role"] != "system"
+    ]
+    config = types.GenerateContentConfig(
+        system_instruction=system,
+        response_mime_type="application/json",
+        response_json_schema=schema.model_json_schema(),
+        max_output_tokens=cap,
+    )
+    if model in {"gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3-flash-preview"}:
+        config.thinking_config = types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL)
+    client = None
+    try:
+        client = _gemini_client()
+        response = client.models.generate_content(
+            model=model, contents=contents, config=config
+        )
+    except LLMConfigurationError:
+        raise
+    except Exception as exc:
+        code = getattr(exc, "code", None)
+        if code in {429, 401, 403} and callable(getattr(client, "cool_down", None)):
+            client.cool_down(60 if code == 429 else 86400)
+        if code == 429:
+            raise LLMProviderError(
+                "Gemini đã đạt giới hạn lượt gọi/quota. Hãy chờ rồi thử lại.", status_code=429
+            ) from exc
+        if code in {401, 403}:
+            raise LLMProviderError(
+                "Gemini không xác thực được API key hoặc quyền truy cập.", status_code=503
+            ) from exc
+        if code == 404:
+            raise LLMProviderError(
+                "Model Gemini chưa khả dụng cho API key này. Kiểm tra LLM_MODEL.", status_code=503
+            ) from exc
+        raise LLMProviderError("Chưa nhận được phản hồi từ Gemini. Hãy thử lại sau.") from exc
+    usage = getattr(response, "usage_metadata", None)
+    normalized = None if usage is None else SimpleNamespace(
+        prompt_tokens=getattr(usage, "prompt_token_count", 0) or 0,
+        completion_tokens=(getattr(usage, "candidates_token_count", 0) or 0)
+        + (getattr(usage, "thoughts_token_count", 0) or 0),
+        prompt_tokens_details=SimpleNamespace(
+            cached_tokens=getattr(usage, "cached_content_token_count", 0) or 0
+        ),
+    )
+    completion = SimpleNamespace(usage=normalized)
+    candidates = getattr(response, "candidates", None) or []
+    reason = getattr(candidates[0], "finish_reason", None) if candidates else None
+    if str(getattr(reason, "value", reason)).upper() == "MAX_TOKENS":
+        raise ModelOutputLimitError(completion)
+    try:
+        parsed = schema.model_validate_json(response.text or "")
+    except (ValueError, TypeError) as exc:
+        raise LLMProviderError(
+            "Gemini chưa trả được dữ liệu đúng cấu trúc. Hãy thử lại.", completion=completion
+        ) from exc
+    completion.choices = [SimpleNamespace(message=SimpleNamespace(parsed=parsed))]
+    return completion
 
 
 def _record_live_call() -> None:
@@ -59,10 +203,10 @@ def _managed_parse(name, schema, variables, *, token_limit=None):
     from app.services.model_pipeline import execute_model_call
 
     prompt = registry().get(name)
-    model = prompt.config.get("model") or settings.llm_model
+    model = _model_for_prompt(prompt)
     cap = min(5000, token_limit or int(prompt.config["max_completion_tokens"]))
     return execute_model_call(prompt, schema, variables, model=model,
-        params={"max_completion_tokens": cap, "provider": "openai"},
+        params={"max_completion_tokens": cap, "provider": settings.llm_provider},
         call=lambda: _provider_parse(name, schema, variables, token_limit=token_limit))
 
 
@@ -71,9 +215,12 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
     messages = prompt.compile(**variables)
     if prompt.config["response_schema"] != schema.__name__:
         raise ValueError("Prompt and Python response schema mismatch")
-    model = prompt.config.get("model") or settings.llm_model
+    model = _model_for_prompt(prompt)
     cap = min(5000, token_limit or int(prompt.config["max_completion_tokens"]))
-    metadata = {"prompt": prompt.reference(), "max_completion_tokens": cap}
+    metadata = {
+        "provider": settings.llm_provider,
+        "prompt": prompt.reference(), "max_completion_tokens": cap,
+    }
     if prompt.fallback_reason:
         emit(name, "fallback", kind="prompt", detail=prompt.fallback_reason)
     _record_live_call()
@@ -84,10 +231,13 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
         input=messages if settings.telemetry_capture_content else {"captured": False},
     ) as span:
         try:
-            response = _client().chat.completions.parse(
-                model=model, messages=messages, response_format=schema,
-                max_completion_tokens=cap,
-            )
+            if settings.llm_provider == "gemini":
+                response = _gemini_generate(messages, schema, model, cap)
+            else:
+                response = _client().chat.completions.parse(
+                    model=model, messages=messages, response_format=schema,
+                    max_completion_tokens=cap,
+                )
         except Exception as exc:
             record = record_usage(
                 getattr(exc, "completion", None), model=model, prompt=prompt,
@@ -95,10 +245,12 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
             )
             _update_generation(span, record)
             record["duration_ms"] = round((perf_counter() - started) * 1000)
+            record["provider"] = settings.llm_provider
             update_span(span, level="ERROR", status_message=type(exc).__name__)
             raise
         record = record_usage(response, model=model, prompt=prompt)
         record["duration_ms"] = round((perf_counter() - started) * 1000)
+        record["provider"] = settings.llm_provider
         _update_generation(span, record)
         parsed = response.choices[0].message.parsed
         if settings.telemetry_capture_content and parsed is not None:
@@ -227,7 +379,7 @@ def heuristic_trip_patch(
 
 
 def parse_trip_request(text: str, current: TripRequest | None = None) -> TripRequestPatch:
-    if settings.use_mock_llm or not live_model_available():
+    if _use_offline_fallback():
         return heuristic_trip_patch(text, current)
 
     today = date.today().isoformat()
@@ -338,7 +490,7 @@ def draft_narrative(
     current_plan: TripPlan | None = None,
     revision_instruction: str = "",
 ) -> PlanNarrative:
-    if settings.use_mock_llm or not live_model_available():
+    if _use_offline_fallback():
         return _fallback_narrative(request, places, revision_instruction)
 
     request_evidence = request.model_dump(mode="json", exclude_none=True)
@@ -395,11 +547,11 @@ def draft_narrative(
             },
             token_limit=token_limit,
         )
-    except LengthFinishReasonError:
-        emit("planner_agent", "fallback", detail="LengthFinishReasonError")
+    except (LengthFinishReasonError, ModelOutputLimitError) as exc:
+        emit("planner_agent", "fallback", detail=type(exc).__name__)
         fallback = _fallback_narrative(request, places, revision_instruction)
         fallback.warnings.append(
-            "OpenAI trả lời vượt giới hạn độ dài; Planner đã dùng lịch trình fallback an toàn."
+            "Model trả lời vượt giới hạn độ dài; Planner đã dùng lịch trình fallback an toàn."
         )
         return fallback
     return parsed or _fallback_narrative(
@@ -433,7 +585,7 @@ def heuristic_revision(text: str) -> RevisionIntent:
 
 
 def parse_revision(text: str, current: TripRequest) -> RevisionIntent:
-    if settings.use_mock_llm or not live_model_available():
+    if _use_offline_fallback():
         return heuristic_revision(text)
     parsed = _managed_parse(
         "revision_router", RevisionIntent,

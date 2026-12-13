@@ -1,0 +1,326 @@
+import { useRef, useState } from 'react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  ChevronDown,
+  Compass,
+  SlidersHorizontal,
+  Sparkles,
+  Users,
+} from 'lucide-react'
+import { destinations, futureDate, suggestion } from '../lib/content'
+import { Alert, Button, Dialog } from '../components/ui'
+import type { Capabilities } from '../lib/types'
+
+export function Discover({
+  onStart,
+  capabilities,
+  connecting = false,
+}: {
+  onStart: (message: string) => void
+  capabilities: Capabilities | null
+  connecting?: boolean
+}) {
+  const [prompt, setPrompt] = useState('')
+  const [preferences, setPreferences] = useState(false)
+  const [travelers, setTravelers] = useState(2)
+  const [origin, setOrigin] = useState('TP.HCM')
+  const [departure, setDeparture] = useState(futureDate())
+  const [returnDate, setReturnDate] = useState(futureDate(33))
+  const [budget, setBudget] = useState('20000000')
+  const [pace, setPace] = useState('Cân bằng')
+  const [customized, setCustomized] = useState(false)
+  const [error, setError] = useState('')
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  function submit() {
+    if (connecting) return
+    if (prompt.trim().length < 3) {
+      setError('Hãy viết điểm đến hoặc mô tả chuyến đi bạn muốn.')
+      textarea.current?.focus()
+      return
+    }
+    const extras = customized
+      ? `\nThông tin bổ sung: khởi hành từ ${origin}, ngày đi ${departure}, ngày về ${returnDate}, ${travelers} người, ngân sách tổng ${budget} VND, nhịp độ ${pace}.`
+      : ''
+    onStart(prompt.trim() + extras)
+  }
+  function fill(destination: (typeof destinations)[number]) {
+    setPrompt(suggestion(destination))
+    setCustomized(false)
+    setError('')
+    textarea.current?.focus()
+    document.getElementById('trip-input')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+  return (
+    <main id="main-content" tabIndex={-1} className="discover-page">
+      <section className="discover-hero" aria-labelledby="discover-title">
+        <div className="hero-photo">
+          <img
+            src="/images/hero-hoi-an.webp"
+            alt="Phố cổ Hội An bên dòng sông với những ngôi nhà vàng và đèn lồng"
+            fetchPriority="high"
+            width="1600"
+            height="900"
+            data-source="stand-in"
+            data-subject="Hoi An, Vietnam"
+          />
+          <div className="hero-photo-label">
+            <span>Hội An, Việt Nam</span>
+          </div>
+        </div>
+        <div className="hero-copy" data-enter>
+          <span className="eyebrow">
+            <span className="tiny-line" /> CHUYẾN ĐI TIẾP THEO CỦA BẠN
+          </span>
+          <h1 id="discover-title">
+            Một ý tưởng.
+            <br />
+            Cả một <em>hành trình.</em>
+          </h1>
+          <p>
+            Kể nơi bạn muốn đến. Cùng trợ lý AI tìm chuyến bay, chọn chỗ ở và lên lịch trình theo
+            cách của bạn.
+          </p>
+        </div>
+        <form
+          className="trip-composer"
+          id="trip-input"
+          onSubmit={(event) => {
+            event.preventDefault()
+            submit()
+          }}
+        >
+          <label htmlFor="trip-prompt">
+            <Sparkles size={17} aria-hidden="true" /> Bạn đang nghĩ về chuyến đi nào?
+          </label>
+          <textarea
+            id="trip-prompt"
+            ref={textarea}
+            value={prompt}
+            onChange={(event) => {
+              setPrompt(event.target.value)
+              setError('')
+            }}
+            placeholder="Một chuyến Đà Nẵng 4 ngày, đi cùng một người bạn, thích biển và những quán ăn địa phương…"
+            maxLength={3500}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'prompt-error' : 'prompt-hint'}
+            rows={3}
+          />
+          {error && (
+            <p id="prompt-error" className="field-error">
+              {error}
+            </p>
+          )}
+          <div className="composer-bottom">
+            <div className="composer-preferences">
+              <button type="button" onClick={() => setPreferences(true)}>
+                <CalendarDays size={16} aria-hidden="true" />
+                <span>
+                  {customized
+                    ? `${departure.slice(8)}/${departure.slice(5, 7)} — ${returnDate.slice(8)}/${returnDate.slice(5, 7)}`
+                    : 'Ngày linh hoạt'}
+                </span>
+                <ChevronDown size={13} />
+              </button>
+              <span className="preference-divider" />
+              <button type="button" onClick={() => setPreferences(true)}>
+                <Users size={16} aria-hidden="true" />
+                <span>{customized ? `${travelers} người` : 'Số người'}</span>
+                <ChevronDown size={13} />
+              </button>
+              <button
+                type="button"
+                className="more-preferences"
+                aria-label="Tùy chỉnh sở thích chuyến đi"
+                onClick={() => setPreferences(true)}
+              >
+                <SlidersHorizontal size={16} />
+              </button>
+            </div>
+            <Button type="submit" disabled={connecting}>
+              {connecting ? 'Đang kết nối trợ lý…' : 'Lập kế hoạch'}
+              <ArrowRight size={18} aria-hidden="true" />
+            </Button>
+          </div>
+        </form>
+        <div className="hero-footnote" id="prompt-hint">
+          <span>
+            <Compass size={14} aria-hidden="true" /> Bạn chọn điểm đến. Bạn quyết định hành trình.
+          </span>
+          {capabilities?.travel_data_mode === 'mock' && (
+            <span className="demo-note">Đang dùng dữ liệu du lịch mô phỏng</span>
+          )}
+          {capabilities && (
+            <span>
+              {capabilities.llm_mode === 'mock'
+                ? 'AI mô phỏng · không gọi model'
+                : capabilities.llm_mode === 'unconfigured'
+                  ? `Chưa có API key ${capabilities.llm_provider === 'gemini' ? 'Gemini' : 'OpenAI'}`
+                  : `${capabilities.llm_provider === 'gemini' ? 'Gemini' : 'OpenAI'} · ${capabilities.llm_model}`}
+            </span>
+          )}
+        </div>
+      </section>
+      <section className="inspiration-section" aria-labelledby="inspiration-title">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">MỘT CHÚT CẢM HỨNG</span>
+            <h2 id="inspiration-title">
+              Đi đâu để thấy <em>điều mới?</em>
+            </h2>
+          </div>
+          <p>
+            Bắt đầu từ một điểm đến.
+            <br />
+            Phần còn lại, cùng lên kế hoạch.
+          </p>
+        </div>
+        <div className="destination-grid">
+          {destinations.map((destination, index) => (
+            <button
+              className="destination-card"
+              key={destination.name}
+              onClick={() => fill(destination)}
+              aria-label={`Lên kế hoạch đi ${destination.name}`}
+            >
+              <div className="destination-photo">
+                <img
+                  src={destination.image}
+                  alt={
+                    destination.name === 'Đà Nẵng'
+                      ? 'Cảnh quan ven biển Đà Nẵng'
+                      : destination.name === 'Phú Quốc'
+                        ? 'Bãi biển cát trắng và hàng dừa ở Phú Quốc'
+                        : 'Đền Sensō-ji tại Tokyo vào buổi tối'
+                  }
+                  loading="lazy"
+                  width="700"
+                  height="520"
+                  data-source="stand-in"
+                />
+                <span className="destination-number">0{index + 1}</span>
+                <span className="destination-arrow">
+                  <ArrowUpRight size={20} aria-hidden="true" />
+                </span>
+              </div>
+              <div className="destination-caption">
+                <div>
+                  <h3>{destination.name}</h3>
+                  <p>{destination.label}</p>
+                </div>
+                <span>{destination.country}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+      <div className="planning-note">
+        <Compass size={24} strokeWidth={1.2} aria-hidden="true" />
+        <p>
+          Một kế hoạch để bạn tự do điều chỉnh.
+          <br />
+          <span>
+            Đổi nơi ở, chọn chuyến bay khác, hay dành thêm thời gian cho một nơi bạn thích.
+          </span>
+        </p>
+      </div>
+      <footer className="site-footer">
+        <span>Agentic Travel · Lên kế hoạch, cùng bạn.</span>
+        <a href="/photo-credits.html" target="_blank" rel="noreferrer">
+          Ảnh từ Unsplash
+        </a>
+        <span>Giá tham khảo · Không thực hiện đặt chỗ</span>
+      </footer>
+      {preferences && (
+        <Dialog title="Một vài điều về chuyến đi" onClose={() => setPreferences(false)}>
+          <p className="dialog-description">Các thông tin này sẽ được gửi cùng yêu cầu của bạn.</p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (returnDate < departure) {
+                setError('Ngày về cần bằng hoặc sau ngày đi.')
+                return
+              }
+              setCustomized(true)
+              setPreferences(false)
+              setError('')
+            }}
+          >
+            <div className="form-grid">
+              <label className="field field--full">
+                Khởi hành từ
+                <input
+                  value={origin}
+                  onChange={(event) => setOrigin(event.target.value)}
+                  required
+                  maxLength={80}
+                />
+              </label>
+              <label className="field">
+                Ngày đi
+                <input
+                  type="date"
+                  min={futureDate(0)}
+                  value={departure}
+                  onChange={(event) => setDeparture(event.target.value)}
+                  required
+                />
+              </label>
+              <label className="field">
+                Ngày về
+                <input
+                  type="date"
+                  min={departure}
+                  value={returnDate}
+                  onChange={(event) => setReturnDate(event.target.value)}
+                  required
+                />
+              </label>
+              <label className="field">
+                Số người
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={travelers}
+                  onChange={(event) => setTravelers(Number(event.target.value))}
+                  required
+                />
+              </label>
+              <label className="field">
+                Ngân sách tổng (VND)
+                <input
+                  type="number"
+                  min={100000}
+                  step={100000}
+                  value={budget}
+                  onChange={(event) => setBudget(event.target.value)}
+                  required
+                />
+              </label>
+              <label className="field field--full">
+                Nhịp độ
+                <select value={pace} onChange={(event) => setPace(event.target.value)}>
+                  <option>Thư thả</option>
+                  <option>Cân bằng</option>
+                  <option>Nhiều trải nghiệm</option>
+                </select>
+              </label>
+            </div>
+            {error && <Alert>{error}</Alert>}
+            <div className="dialog-actions">
+              <Button variant="ghost" type="button" onClick={() => setPreferences(false)}>
+                Để sau
+              </Button>
+              <Button type="submit">
+                Lưu tùy chọn <ArrowRight size={16} />
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </main>
+  )
+}

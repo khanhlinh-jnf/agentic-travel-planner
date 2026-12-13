@@ -95,7 +95,9 @@ async def run_live(
         raise ValueError("Configured OpenAI API key is required")
     if not 1 <= workers <= 16:
         raise ValueError("workers must be between 1 and 16")
-    model = model or settings.llm_model
+    model = model or (
+        settings.llm_model if settings.llm_provider == "openai" else "gpt-5.4-mini"
+    )
     dataset = replay()
     output = Path(output)
     if (output / "requests.jsonl").exists():

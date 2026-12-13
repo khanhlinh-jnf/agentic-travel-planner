@@ -9,8 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import router as trips_router
 from app.config import settings
+from app.services import database
+from app.services.gemini_keys import configured_keys
+from app.services.llm import close_llm_clients
 from app.services.model_pipeline import close_cache_services
 from app.services.observability import langfuse_client
+from app.services.public_demo import PublicDemoMiddleware
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO),
@@ -20,8 +24,18 @@ logging.basicConfig(
 
 @asynccontextmanager
 async def lifespan(app):
-    yield
+    from app.graph import travel_graph
+
+    previous = travel_graph.checkpointer
+    async with database.database_runtime() as saver:
+        if saver is not None:
+            travel_graph.checkpointer = saver
+        try:
+            yield
+        finally:
+            travel_graph.checkpointer = previous
     await asyncio.to_thread(close_cache_services)
+    await asyncio.to_thread(close_llm_clients)
     client = langfuse_client()
     if client:
         try:
@@ -38,8 +52,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.add_middleware(
+    PublicDemoMiddleware,
+)
+app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8501", "http://127.0.0.1:8501"],
+    allow_origins=[origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -59,3 +76,18 @@ async def root() -> dict[str, str]:
 @app.get("/health", tags=["system"])
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/capabilities", tags=["system"])
+async def capabilities() -> dict[str, str]:
+    """Non-secret mode information for honest frontend source labels."""
+    key_present = bool(
+        configured_keys(settings) if settings.llm_provider == "gemini" else settings.primary_api_key
+    )
+    return {
+        "llm_mode": "mock" if settings.use_mock_llm else "live" if key_present else "unconfigured",
+        "llm_provider": settings.llm_provider,
+        "llm_model": settings.llm_model,
+        "travel_data_mode": "mock" if settings.use_mock_travel_data else "live_with_fallback",
+        "trip_persistence": "postgres" if database.enabled() else "memory",
+    }

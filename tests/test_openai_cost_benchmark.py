@@ -69,9 +69,12 @@ async def test_openai_provider_usage_and_no_retry():
 def test_live_replay_records_embedding_spend_and_cache_source_agreement(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "openai_api_keys", "fake-test-key")
     monkeypatch.setattr(settings, "llm_prices_json", "{}")
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "llm_model", "gemini-3.5-flash-lite")
 
     class Provider:
         def __init__(self, api_key, model, budget):
+            assert model == "gpt-5.4-mini"
             self.budget, self.model = budget, model
 
             def embed(**kwargs):

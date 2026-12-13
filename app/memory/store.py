@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app.config import settings
 from app.schemas import TripRequest, UserPreferences
+from app.services import database
 
 _LOCK = threading.Lock()
 
@@ -22,6 +23,12 @@ def _read(path: Path) -> dict:
 
 
 def load_preferences(user_id: str, *, path: Path | None = None) -> UserPreferences:
+    if path is None and database.sync_pool is not None:
+        with database.sync_pool.connection() as connection:
+            row = connection.execute(
+                "SELECT data FROM travel_preferences WHERE user_id = %s", (user_id,)
+            ).fetchone()
+        return UserPreferences.model_validate(row["data"] if row else {})
     memory_path = path or settings.memory_file
     with _LOCK:
         data = _read(memory_path)
@@ -31,6 +38,16 @@ def load_preferences(user_id: str, *, path: Path | None = None) -> UserPreferenc
 def save_preferences(
     user_id: str, preferences: UserPreferences, *, path: Path | None = None
 ) -> None:
+    if path is None and database.sync_pool is not None:
+        from psycopg.types.json import Jsonb
+
+        with database.sync_pool.connection() as connection:
+            connection.execute(
+                "INSERT INTO travel_preferences (user_id, data) VALUES (%s, %s) "
+                "ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()",
+                (user_id, Jsonb(preferences.model_dump(mode="json"))),
+            )
+        return
     memory_path = path or settings.memory_file
     memory_path.parent.mkdir(parents=True, exist_ok=True)
     with _LOCK:

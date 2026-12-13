@@ -16,6 +16,21 @@ ROOT = Path(__file__).resolve().parent.parent
 DATASET = ROOT / "evals" / "datasets" / "travel_planner_v1.yaml"
 
 
+def test_explicit_openai_evaluation_overrides_app_gemini_default(monkeypatch, tmp_path):
+    import os
+
+    from evals.runner import _configure
+
+    # Restore every environment variable changed by the CLI after this test.
+    monkeypatch.setattr(os, "environ", os.environ.copy())
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_MODEL", "gemini-3.5-flash-lite")
+    monkeypatch.setenv("OPENAI_API_KEYS", "fake-test-key")
+    _configure("quality", True, str(tmp_path), str(tmp_path / "memory.json"), "openai")
+    assert os.environ["LLM_PROVIDER"] == "openai"
+    assert os.environ["LLM_MODEL"] == "gpt-5.4-mini"
+
+
 def test_golden_dataset_has_50_unique_cases_and_required_slices() -> None:
     dataset = load_dataset(DATASET)
     assert len(dataset.cases) == 50

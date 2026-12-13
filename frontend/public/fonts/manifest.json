@@ -1,0 +1,38 @@
+[
+  {
+    "file": "lora-400.woff",
+    "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lora/Lora%5Bwght%5D.ttf",
+    "source_sha256": "822a6621ccbe8d97d20ac88c1c41f5615c9c2c202eaa75f272cd452aac6475a7",
+    "sha256": "c82c6f1d28e36d21beddab68e4e7ab62c091fc11ba3205d7c4b1fc3a1d8a69ee"
+  },
+  {
+    "file": "lora-italic-400.woff",
+    "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lora/Lora-Italic%5Bwght%5D.ttf",
+    "source_sha256": "22d8d8854b53807aa664ca34f2031a9ed57a1d0dea296b8b96cdd3aad937a2b3",
+    "sha256": "819c652999e01aeb9097c136ed6bde80e69245ffea028784e37486efef0b9c93"
+  },
+  {
+    "file": "manrope-400.woff",
+    "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf",
+    "source_sha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
+    "sha256": "e90325e0ed29a97b1323325a59f336681a6df77415cd26ca1eb125c23571055c"
+  },
+  {
+    "file": "manrope-500.woff",
+    "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf",
+    "source_sha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
+    "sha256": "103153374a6c747dd97b31650c435914d47812ade03d824f7cc5161c8fd551c9"
+  },
+  {
+    "file": "manrope-600.woff",
+    "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf",
+    "source_sha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
+    "sha256": "1215dccac18e8f0d082ea59465418fed5f7ff4e52b66bafca4aeb640fa8ba1a5"
+  },
+  {
+    "file": "manrope-700.woff",
+    "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf",
+    "source_sha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
+    "sha256": "4bc42480a49b81a1c81cffc5231507a8316bfdb525b28f1a6be5565a1edd2146"
+  }
+]

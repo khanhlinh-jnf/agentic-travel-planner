@@ -9,6 +9,9 @@ from app.config import settings
 # https://developers.openai.com/api/docs/models/gpt-5.4-mini
 # https://developers.openai.com/api/docs/models/text-embedding-3-small
 DEFAULT_PRICES = {
+    # Standard paid-tier token estimate; actual Google free/paid billing is account-specific.
+    # Verified 2026-12-13: https://aistudio.google.com/docs/models/gemini-3.5-flash-lite
+    "gemini-3.5-flash-lite": {"input": 0.30, "cached_input": 0.03, "output": 2.50},
     "gpt-5.4-mini": {"input": 0.75, "cached_input": 0.075, "output": 4.50},
     "gpt-5.4-mini-2026-03-17": {"input": 0.75, "cached_input": 0.075, "output": 4.50},
     "text-embedding-3-small": {"input": 0.02, "cached_input": 0.02, "output": 0.0},

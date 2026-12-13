@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUp, Check, Compass, MessageCircle, PanelLeftClose, Sparkles } from 'lucide-react'
+import type { Planner } from '../lib/usePlanner'
+import { AgentActivity } from './AgentActivity'
+import { Alert, IconButton } from './ui'
+
+export function Assistant({
+  planner,
+  draft,
+  onDraftChange,
+  onClose,
+}: {
+  planner: Planner
+  draft: string
+  onDraftChange: (text: string) => void
+  onClose: () => void
+}) {
+  const { result, messages, events, busy, stale } = planner
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  const end = useRef<HTMLDivElement>(null)
+  const [validation, setValidation] = useState('')
+  const pending = result?.interrupt?.kind
+  const canReply = !busy && !stale && !!pending
+  useEffect(() => {
+    if (draft) textarea.current?.focus()
+  }, [draft])
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [messages.length])
+  function send() {
+    if (!draft.trim()) {
+      setValidation('Viết thông tin bổ sung hoặc điều bạn muốn thay đổi.')
+      textarea.current?.focus()
+      return
+    }
+    void planner.resume({
+      ...(pending === 'plan_review' ? { action: 'revise' as const } : {}),
+      message: draft.trim(),
+    })
+    onDraftChange('')
+    setValidation('')
+  }
+  return (
+    <section className="assistant-panel" aria-label="Trò chuyện với trợ lý">
+      <div className="panel-heading">
+        <div>
+          <Compass size={18} aria-hidden="true" />
+          <h2>Trợ lý hành trình</h2>
+        </div>
+        <IconButton label="Thu gọn trợ lý" onClick={onClose}>
+          <PanelLeftClose size={17} />
+        </IconButton>
+      </div>
+      <div className="assistant-scroll">
+        <div className="assistant-intro">
+          <span className="assistant-avatar">
+            <Compass size={21} strokeWidth={1.4} />
+          </span>
+          <p>
+            Một chuyến đi,
+            <br />
+            <strong>theo cách của bạn.</strong>
+          </p>
+        </div>
+        <div className="conversation" aria-label="Lịch sử trò chuyện">
+          {messages.map((message, index) => (
+            <div className={`message message--${message.role}`} key={`${index}-${message.role}`}>
+              <span className="message-role">
+                {message.role === 'user' ? 'Bạn' : 'Agentic Travel'}
+              </span>
+              <p>{message.text}</p>
+            </div>
+          ))}
+        </div>
+        <AgentActivity
+          events={events.length ? events : result?.observability.latest?.events || []}
+          busy={busy}
+          latest={result?.observability.latest}
+        />
+        {result?.status === 'needs_human' && (
+          <Alert>
+            <strong>Chuyến đi cần kiểm tra lại</strong>
+            {result.state.errors?.map((error, index) => (
+              <p key={index}>{error}</p>
+            ))}
+          </Alert>
+        )}
+        {result?.status === 'completed' && (
+          <div className="approval-success">
+            <Check size={17} />
+            <p>
+              Kế hoạch đã được duyệt.<span>Đã lưu bản kế hoạch trong trình duyệt này.</span>
+            </p>
+          </div>
+        )}
+        <div ref={end} />
+      </div>
+      <div className="assistant-input-area">
+        {canReply && pending === 'plan_review' && (
+          <div className="refine-suggestions">
+            <button onClick={() => onDraftChange('Đổi khách sạn rẻ hơn, giữ nguyên chuyến bay.')}>
+              Chỗ ở tiết kiệm hơn
+            </button>
+            <button
+              onClick={() =>
+                onDraftChange('Giữ nguyên chuyến bay và khách sạn, chỉnh lịch trình thư thả hơn.')
+              }
+            >
+              Đi chậm một chút
+            </button>
+          </div>
+        )}
+        <form
+          className="assistant-composer"
+          onSubmit={(event) => {
+            event.preventDefault()
+            send()
+          }}
+        >
+          <label htmlFor="assistant-reply">
+            {pending === 'clarification' ? 'Bổ sung thông tin chuyến đi' : 'Điều chỉnh cùng trợ lý'}
+          </label>
+          <textarea
+            ref={textarea}
+            id="assistant-reply"
+            value={draft}
+            onChange={(event) => {
+              onDraftChange(event.target.value)
+              setValidation('')
+            }}
+            disabled={!canReply}
+            placeholder={
+              busy
+                ? 'Trợ lý đang xử lý yêu cầu…'
+                : stale
+                  ? 'Bản lưu chỉ đọc'
+                  : result?.status === 'completed'
+                    ? 'Kế hoạch đã được duyệt'
+                    : 'Bạn muốn thay đổi điều gì?'
+            }
+            maxLength={3500}
+            rows={3}
+            aria-describedby={validation ? 'reply-error' : undefined}
+            onKeyDown={(event) => {
+              if (
+                event.key === 'Enter' &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing &&
+                canReply
+              ) {
+                event.preventDefault()
+                send()
+              }
+            }}
+          />
+          <div>
+            <span>
+              <Sparkles size={12} aria-hidden="true" /> Chỉ cập nhật phần cần thay đổi
+            </span>
+            <IconButton
+              type="submit"
+              label="Gửi yêu cầu cho trợ lý"
+              disabled={!canReply || !draft.trim()}
+            >
+              <ArrowUp size={18} />
+            </IconButton>
+          </div>
+        </form>
+        {validation && (
+          <p className="field-error" id="reply-error">
+            {validation}
+          </p>
+        )}
+        <p className="assistant-footnote">
+          <MessageCircle size={11} aria-hidden="true" /> AI có thể nhầm. Hãy kiểm tra trước khi đặt
+          chỗ.
+        </p>
+      </div>
+    </section>
+  )
+}

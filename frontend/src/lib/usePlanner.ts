@@ -1,0 +1,213 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError, request, streamTrip, waitForBackend } from './api'
+import { browserId, readTrips, writeTrips } from './storage'
+import type { Message, ProgressEvent, ResumePayload, SavedTrip, TripResponse } from './types'
+
+export function usePlanner(connected = true) {
+  const [trips, setTrips] = useState(readTrips)
+  const [result, setResult] = useState<TripResponse | null>(null)
+  const [previous, setPrevious] = useState<TripResponse | null>(null)
+  const [messages, setMessages] = useState<Message[]>([])
+  const [events, setEvents] = useState<ProgressEvent[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [storageError, setStorageError] = useState('')
+  const [stale, setStale] = useState(false)
+  const activeThread = useRef<string | null>(null)
+  const running = useRef(false)
+  const controller = useRef<AbortController | null>(null)
+  const loadGeneration = useRef(0)
+  const userId = useRef(browserId())
+
+  useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => {
+    try {
+      writeTrips(trips)
+    } catch {
+      setStorageError('Trình duyệt không thể lưu chuyến đi. Bạn vẫn có thể tải bản kế hoạch JSON.')
+    }
+  }, [trips])
+  useEffect(() => {
+    if (!connected) return
+    const abort = new AbortController()
+    request<{ trips: SavedTrip[] }>('/api/trips', undefined, abort.signal)
+      .then(({ trips: remote }) => {
+        if (!remote.length || abort.signal.aborted) return
+        setTrips((current) => {
+          const merged = new Map(current.map((item) => [item.id, item]))
+          for (const item of remote) merged.set(item.id, item)
+          return [...merged.values()]
+            .sort((a, b) => b.updated.localeCompare(a.updated))
+            .slice(0, 12)
+        })
+      })
+      .catch(() => {
+        /* Keep browser snapshots available when the backend is offline. */
+      })
+    return () => abort.abort()
+  }, [connected])
+
+  const store = useCallback((value: TripResponse, chat: Message[]) => {
+    const item: SavedTrip = {
+      id: value.thread_id,
+      result: value,
+      messages: chat,
+      updated: new Date().toISOString(),
+    }
+    setTrips((current) => [item, ...current.filter((trip) => trip.id !== item.id)].slice(0, 12))
+  }, [])
+
+  async function execute(
+    payload: ResumePayload | { message: string; user_id: string },
+    isStart: boolean,
+  ) {
+    if (running.current) return
+    running.current = true
+    ++loadGeneration.current
+    setBusy(true)
+    setError('')
+    setEvents([])
+    setStale(false)
+    const before = isStart ? null : result
+    if (isStart) {
+      setResult(null)
+      setPrevious(null)
+      activeThread.current = null
+      window.location.hash = '/plan'
+    } else setPrevious(result)
+    const text =
+      payload.message ||
+      ('action' in payload && payload.action === 'approve'
+        ? 'Duyệt kế hoạch với các lựa chọn hiện tại.'
+        : '')
+    const nextMessages: Message[] = [...(isStart ? [] : messages), { role: 'user', text }]
+    setMessages(nextMessages)
+    const abort = new AbortController()
+    controller.current = abort
+    const timeout = window.setTimeout(() => abort.abort(), 240_000)
+    try {
+      await waitForBackend(abort.signal)
+      const path = isStart
+        ? '/api/trips/start/stream'
+        : `/api/trips/${result!.thread_id}/resume/stream`
+      const value = await streamTrip(
+        path,
+        payload,
+        (event) => {
+          if (event.thread_id) activeThread.current = event.thread_id
+          setEvents((current) => [...current, event])
+        },
+        abort.signal,
+      )
+      activeThread.current = value.thread_id
+      setResult(value)
+      const assistantText =
+        value.interrupt?.kind === 'clarification'
+          ? [value.interrupt.message, ...(value.interrupt.questions || [])].join('\n')
+          : value.status === 'completed'
+            ? 'Kế hoạch đã được duyệt. Bạn có thể xem lại trong Chuyến đi của tôi.'
+            : value.status === 'needs_human'
+              ? 'Chưa thể hoàn tất kế hoạch. Hãy xem thông tin cần kiểm tra bên dưới.'
+              : before?.state.trip_plan
+                ? 'Mình đã cập nhật kế hoạch. Những ngày có thay đổi được đánh dấu trong lịch trình.'
+                : 'Kế hoạch đã sẵn sàng để bạn xem và điều chỉnh. Chọn một ngày để xem các địa điểm trên bản đồ.'
+      const chat: Message[] = [...nextMessages, { role: 'assistant', text: assistantText }]
+      const persistedChat = value.messages?.length ? value.messages : chat
+      setMessages(persistedChat)
+      store(value, persistedChat)
+      window.location.hash = `/trip/${value.thread_id}`
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'Kết nối chưa hoàn tất. Kiểm tra trạng thái chuyến đi trước khi gửi lại.',
+      )
+      if (activeThread.current) window.location.hash = `/trip/${activeThread.current}`
+    } finally {
+      clearTimeout(timeout)
+      setBusy(false)
+      running.current = false
+    }
+  }
+
+  async function recover() {
+    const id = activeThread.current || result?.thread_id
+    if (!id || running.current) return
+    setBusy(true)
+    running.current = true
+    try {
+      const value = await request<TripResponse>(`/api/trips/${id}`)
+      setResult(value)
+      setError('')
+      setStale(false)
+      store(value, messages)
+      window.location.hash = `/trip/${id}`
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không tìm thấy chuyến đi.')
+    } finally {
+      setBusy(false)
+      running.current = false
+    }
+  }
+
+  const loadTrip = useCallback(
+    async (id: string) => {
+      if (running.current || (result?.thread_id === id && !stale)) return
+      const generation = ++loadGeneration.current
+      const saved = readTrips().find((trip) => trip.id === id)
+      activeThread.current = id
+      setPrevious(null)
+      setEvents([])
+      setError('')
+      setResult(saved?.result || null)
+      setMessages(saved?.messages || [])
+      setStale(true)
+      try {
+        const value = await request<TripResponse>(`/api/trips/${id}`)
+        if (generation !== loadGeneration.current) return
+        setResult(value)
+        if (value.messages?.length) setMessages(value.messages)
+        setStale(false)
+      } catch (cause) {
+        if (generation !== loadGeneration.current) return
+        setStale(true)
+        setError(
+          saved
+            ? 'Đang xem bản lưu trên trình duyệt. Phiên backend không còn khả dụng; hãy tạo chuyến mới để tiếp tục chỉnh sửa.'
+            : cause instanceof Error
+              ? cause.message
+              : 'Không tìm thấy chuyến đi.',
+        )
+      }
+    },
+    [result?.thread_id, stale],
+  )
+
+  return {
+    trips,
+    result,
+    previous,
+    messages,
+    events,
+    busy,
+    error,
+    stale,
+    storageError,
+    start: (message: string) => execute({ message, user_id: userId.current }, true),
+    resume: (payload: ResumePayload) => execute(payload, false),
+    recover,
+    loadTrip,
+    removeTrip: async (id: string) => {
+      try {
+        await request(`/api/trips/${id}`, undefined, undefined, 'DELETE')
+        setTrips((current) => current.filter((trip) => trip.id !== id))
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.status === 404) {
+          setTrips((current) => current.filter((trip) => trip.id !== id))
+        } else setStorageError('Chưa xóa được chuyến đi trên máy chủ. Hãy thử lại khi có kết nối.')
+      }
+    },
+    dismissError: () => setError(''),
+  }
+}
+export type Planner = ReturnType<typeof usePlanner>

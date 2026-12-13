@@ -9,6 +9,7 @@ from time import perf_counter
 from app.config import settings
 from app.services.cost_control import BudgetExceeded, SpendLedger
 from app.services.cost_metrics import input_breakdown
+from app.services.gemini_keys import configured_keys
 from app.services.observability import current_run, emit, record_usage
 from app.services.pricing import model_price
 from app.services.response_cache import (
@@ -120,7 +121,7 @@ def execute_model_call(prompt, schema, variables, *, model, params, call):
                 settings.response_cache_redis_url,
                 settings.response_cache_ttl,
                 settings.semantic_cache_threshold,
-                settings.gemini_api_key
+                (configured_keys(settings) or ("",))[0]
                 if settings.semantic_cache_enabled and not settings.cost_budget_enabled
                 else "",
                 settings.semantic_embedding_model,

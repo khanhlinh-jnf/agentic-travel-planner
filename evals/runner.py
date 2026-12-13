@@ -68,6 +68,10 @@ def _configure(
     os.environ["PROMPT_LABEL"] = "production"
     os.environ["LOG_LEVEL"] = "WARNING"
     if lane == "quality":
+        # An explicitly selected evaluation provider is independent of the app's default.
+        os.environ["LLM_PROVIDER"] = sut_provider
+        if sut_provider == "openai" and os.getenv("LLM_MODEL", "").startswith("gemini-"):
+            os.environ["LLM_MODEL"] = "gpt-5.4-mini"
         if sut_provider == "gemini":
             if not os.getenv("GEMINI_API_KEY", "").strip():
                 raise SystemExit("Set GEMINI_API_KEY in .env before Gemini quality evaluation.")
