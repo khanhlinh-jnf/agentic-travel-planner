@@ -10,6 +10,9 @@ root = Path(__file__).resolve().parents[1]
 os.chdir(root)
 sys.path.insert(0, str(root))
 os.environ.update(
+    DATABASE_URL="",
+    DATABASE_REQUIRED="false",
+    PUBLIC_DEMO="false",
     USE_MOCK_LLM="true",
     USE_MOCK_TRAVEL_DATA="true",
     LANGFUSE_ENABLED="false",

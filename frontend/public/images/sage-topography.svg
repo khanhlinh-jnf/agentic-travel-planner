@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100" fill="none">
+  <!-- Option A: asymmetric sage geometry and quiet, right-weighted contours. -->
+  <path d="M1030 -100 1780 -100 1780 1100 830 1100 1390 530Z" fill="#305B47" opacity=".06"/>
+  <path d="m1600 230-680 870h680Z" fill="#305B47" opacity=".045"/>
+  <g stroke="#305B47" stroke-width="1.5" opacity=".07" transform="rotate(-24 1400 240)">
+    <ellipse cx="1400" cy="240" rx="90" ry="58"/><ellipse cx="1400" cy="240" rx="130" ry="86"/>
+    <ellipse cx="1400" cy="240" rx="170" ry="114"/><ellipse cx="1400" cy="240" rx="210" ry="142"/>
+    <ellipse cx="1400" cy="240" rx="250" ry="170"/><ellipse cx="1400" cy="240" rx="290" ry="198"/>
+    <ellipse cx="1400" cy="240" rx="330" ry="226"/><ellipse cx="1400" cy="240" rx="370" ry="254"/>
+    <ellipse cx="1400" cy="240" rx="410" ry="282"/><ellipse cx="1400" cy="240" rx="450" ry="310"/>
+    <ellipse cx="1400" cy="240" rx="490" ry="338"/><ellipse cx="1400" cy="240" rx="530" ry="366"/>
+    <ellipse cx="1400" cy="240" rx="570" ry="394"/><ellipse cx="1400" cy="240" rx="610" ry="422"/>
+    <ellipse cx="1400" cy="240" rx="650" ry="450"/><ellipse cx="1400" cy="240" rx="690" ry="478"/>
+    <ellipse cx="1400" cy="240" rx="730" ry="506"/><ellipse cx="1400" cy="240" rx="770" ry="534"/>
+  </g>
+</svg>

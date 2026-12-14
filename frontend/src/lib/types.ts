@@ -59,10 +59,12 @@ export interface Hotel {
   room_type?: string | null
 }
 export interface Place {
+  guide_url?: string | null
   name: string
   address: string | null
   category?: string | null
   rating?: number | null
+  review_count?: number | null
   source: string
   source_url: string | null
   image_url?: string | null
@@ -78,6 +80,8 @@ export interface Activity {
   maps_url: string | null
   place_source: string | null
   image_url: string | null
+  rating?: number | null
+  review_count?: number | null
 }
 export interface Day {
   day: number
@@ -137,6 +141,7 @@ export interface ProgressEvent {
   duration_ms?: number
   thread_id?: string
   agents?: string[]
+  parent?: string | null
 }
 export interface Run {
   run_id: string

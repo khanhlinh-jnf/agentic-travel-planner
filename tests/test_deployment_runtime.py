@@ -9,6 +9,17 @@ from app.config import settings
 from app.main import app
 
 
+def test_live_search_limit_reports_error_instead_of_silent_mock(monkeypatch):
+    from app.graph import _live_search_allowed
+    from app.services import quota
+
+    monkeypatch.setattr(settings, "use_mock_travel_data", False)
+    monkeypatch.setattr(settings, "max_external_search_calls_per_plan", 6)
+    monkeypatch.setattr(quota, "total", lambda _: 6)
+    with pytest.raises(RuntimeError, match="hết lượt"):
+        _live_search_allowed({"thread_id": "quota-test"})
+
+
 def test_public_trip_cannot_be_read_by_another_visitor(monkeypatch):
     owner, stranger = str(uuid4()), str(uuid4())
 

@@ -164,12 +164,16 @@ export function TripMap({
       const city = await locate(cityQuery(destination), abort.signal)
       if (abort.signal.aborted) return
       if (city) map.current?.setView([city.lat, city.lon], 12)
+      const scheduled = new Set(
+        plan?.itinerary.flatMap((day) => day.activities.map((item) => item.place_name)),
+      )
       const places = (plan?.places || [])
         .filter(
           (place) =>
             place.source_url && !/điểm tham quan trung tâm|quán ăn địa phương/i.test(place.name),
         )
-        .slice(0, 12)
+        .sort((a, b) => Number(scheduled.has(b.name)) - Number(scheduled.has(a.name)))
+        .slice(0, Math.max(12, scheduled.size))
       const resolved: LocatedPlace[] = []
       for (const place of places) {
         if (abort.signal.aborted) return

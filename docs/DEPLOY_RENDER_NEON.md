@@ -2,7 +2,7 @@
 
 The repository includes `render.yaml`: a free static site and one free Python web service.
 No Render database, paid disk, worker or scheduled keep-alive is created. The service uses
-real Gemini and clearly labelled simulated travel providers.
+real Gemini and live MCP travel providers, with clearly labelled fallback on provider errors.
 
 ## 1. Neon database
 
@@ -51,6 +51,8 @@ Confirm the API instance is **Free**, and the frontend is a **Static Site**. Sup
 | --- | --- |
 | `DATABASE_URL` | Neon connection URI with SSL |
 | `GEMINI_API_KEYS` | All Gemini keys, comma-separated |
+| `SERPAPI_API_KEY` | SerpApi MCP credential for flights and Google Maps |
+| `RAPIDAPI_KEY` | Booking MCP credential |
 | `CORS_ORIGINS` | Exact frontend origin, e.g. `https://agentic-travel-ui.onrender.com`; no trailing slash |
 
 The static site also prompts for `VITE_API_BASE_URL`: enter the API's public HTTPS origin,
@@ -78,7 +80,7 @@ Other settings are supplied by the Blueprint:
 - One concurrent mutation, six mutations per minute, 60 per database UTC day.
 - POST actions include starts, revisions, approvals and provider lookups. They consume a
   reservation before executing; reads/deletion do not consume model-action allowance.
-- Real Gemini, mock travel search, no cache embeddings or other optional paid integrations.
+- Real Gemini, live MCP travel search with error fallback, no cache embeddings or other optional paid integrations.
 
 ## 4. Check the deployment
 

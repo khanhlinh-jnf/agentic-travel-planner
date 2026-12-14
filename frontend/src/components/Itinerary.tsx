@@ -1,5 +1,6 @@
 import {
   ArrowDown,
+  BedDouble,
   ArrowUp,
   ArrowUpRight,
   Check,
@@ -8,18 +9,23 @@ import {
   MapPin,
   Pencil,
   RefreshCw,
+  Star,
   Sun,
   Sunrise,
   Sunset,
 } from 'lucide-react'
 import { useState } from 'react'
-import type { Plan } from '../lib/types'
-import { money, shortDate, timeLabels } from '../lib/content'
+import { TripTracker } from './TripTracker'
+import { activityMap, activityPeriod, trackerDays } from '../lib/tracker'
+import type { Budget, Hotel, Plan } from '../lib/types'
+import { money, shortDate } from '../lib/content'
 import { safeUrl } from '../lib/api'
 import { Button, Dialog, ExternalLink, IconButton, Source } from './ui'
+import { ProviderPhoto } from './ProviderPhoto'
 
 export function Itinerary({
   plan,
+  budget,
   previous,
   day,
   onDayChange,
@@ -27,8 +33,11 @@ export function Itinerary({
   onPlaceSelect,
   onRevise,
   readonly,
+  hotelsByNight,
+  onChangeHotel,
 }: {
   plan: Plan
+  budget: Budget
   previous?: Plan
   day: number
   onDayChange: (day: number) => void
@@ -36,6 +45,8 @@ export function Itinerary({
   onPlaceSelect: (name: string) => void
   onRevise: (instruction: string) => void
   readonly: boolean
+  hotelsByNight?: Hotel[]
+  onChangeHotel: () => void
 }) {
   const [edit, setEdit] = useState<{ title: string; day: number; activity?: number } | null>(null)
   const [instruction, setInstruction] = useState('')
@@ -43,6 +54,25 @@ export function Itinerary({
   const current = plan.itinerary.find((item) => item.day === day) || plan.itinerary[0]
   const previousDay = previous?.itinerary.find((item) => item.day === current?.day)
   const changed = !!previousDay && JSON.stringify(previousDay) !== JSON.stringify(current)
+  function hotelForDate(date: string) {
+    const start = plan.itinerary[0]?.date
+    const index = Math.round((Date.parse(date) - Date.parse(start)) / 86400000)
+    return (
+      hotelsByNight?.[Math.min(index, hotelsByNight.length - 1)] ||
+      plan.hotel_stays.find((stay) => stay.check_in_date <= date && date < stay.check_out_date)
+        ?.hotel ||
+      plan.recommended_hotel
+    )
+  }
+  const dayHotel = current ? hotelForDate(current.date) : plan.recommended_hotel
+  function hotelText(text: string, date: string) {
+    const selected = hotelForDate(date).name
+    return [plan.recommended_hotel, ...plan.alternative_hotels].reduce(
+      (value, hotel) => value.replaceAll(hotel.name, selected),
+      text,
+    )
+  }
+  const lastDay = current?.date === plan.itinerary.at(-1)?.date
   const icons = { morning: Sunrise, afternoon: Sun, evening: Sunset, flexible: Clock3 }
   function editDay(activity?: number) {
     setEdit({
@@ -98,10 +128,15 @@ export function Itinerary({
       {current && (
         <div role="tabpanel" id="day-panel" aria-labelledby={`day-tab-${current.day}`}>
           <div className="day-header">
-            <div>
-              <span className="eyebrow">
-                NGÀY {current.day} · {shortDate(current.date, true)}
-              </span>
+            <div className="day-title">
+              <div className="day-heading-tools">
+                <span className="eyebrow">
+                  NGÀY {current.day} · {shortDate(current.date, true)}
+                </span>
+                <button className="text-link" onClick={() => setSheet(true)}>
+                  <List size={15} aria-hidden="true" /> Xem dạng bảng
+                </button>
+              </div>
               <h3>{current.title}</h3>
             </div>
             <IconButton
@@ -118,89 +153,137 @@ export function Itinerary({
               Ngày này đã thay đổi sau yêu cầu vừa rồi.
             </div>
           )}
+          <div className="day-accommodation">
+            <ProviderPhoto src={dayHotel.image_url} alt={dayHotel.name} />
+            <div>
+              <span>
+                <BedDouble size={15} aria-hidden="true" />
+                {lastDay ? 'Trả phòng hôm nay' : 'Lưu trú đêm nay'}
+              </span>
+              <strong>{dayHotel.name}</strong>
+              <small>
+                {dayHotel.area || dayHotel.destination} · {money(dayHotel.nightly_price)}/đêm
+              </small>
+              <button className="text-link" onClick={onChangeHotel}>
+                Đổi khách sạn tại Di chuyển & ở <ArrowUpRight size={13} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
           <div className="day-timeline">
             {current.activities.map((activity, index) => {
               const Icon = icons[activity.time_of_day]
-              const placeUrl = safeUrl(activity.maps_url)
+              const placeUrl = activityMap(activity, dayHotel.destination)
+              const evidence = plan.places.find((place) => place.name === activity.place_name)
+              const photo = safeUrl(activity.image_url) || safeUrl(evidence?.image_url)
+              const rating = activity.rating ?? evidence?.rating
+              const reviews = activity.review_count ?? evidence?.review_count
               return (
                 <article
-                  className={`activity-card ${activity.place_name && selectedPlace === activity.place_name ? 'is-selected' : ''}`}
+                  className={`activity-card ${activity.place_name ? 'activity-card--visit' : 'activity-card--transfer'} ${activity.place_name && selectedPlace === activity.place_name ? 'is-selected' : ''}`}
                   key={`${day}-${index}`}
                   id={`activity-${day}-${index}`}
+                  data-period={activity.time_of_day}
                 >
                   <div className="timeline-point">
                     <span>{String(index + 1).padStart(2, '0')}</span>
                   </div>
-                  <div className="activity-card-main">
-                    <div className="activity-meta">
-                      <span>
-                        <Icon size={13} aria-hidden="true" />
-                        {timeLabels[activity.time_of_day]}
-                      </span>
-                      {activity.needs_verification && (
-                        <span className="verify-note">Cần xác minh</span>
+                  <div className={`activity-card-main ${photo ? 'has-photo' : ''}`}>
+                    {photo && (
+                      <div className="activity-media">
+                        <ProviderPhoto src={photo} alt={activity.place_name || activity.title} />
+                        {activity.place_name && (
+                          <button
+                            className="photo-map-link"
+                            onClick={() => onPlaceSelect(activity.place_name!)}
+                            aria-label={`Xem ${activity.place_name} trên bản đồ`}
+                          >
+                            <MapPin size={13} aria-hidden="true" />
+                            Bản đồ
+                            <ArrowUpRight size={13} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <div className="activity-content">
+                      <div className="activity-meta">
+                        <span>
+                          <Icon size={13} aria-hidden="true" />
+                          {activityPeriod(activity)}
+                        </span>
+                        {activity.needs_verification && (
+                          <span className="verify-note">Cần xác minh</span>
+                        )}
+                      </div>
+                      <h4>{hotelText(activity.title, current.date)}</h4>
+                      <p>{hotelText(activity.description, current.date)}</p>
+                      {activity.place_name && (
+                        <button
+                          className="activity-place"
+                          onClick={() => onPlaceSelect(activity.place_name!)}
+                        >
+                          <MapPin size={14} aria-hidden="true" />
+                          <span>{activity.place_name}</span>
+                          <ArrowUpRight size={13} aria-hidden="true" />
+                        </button>
+                      )}
+                      {activity.address && <p className="activity-address">{activity.address}</p>}
+                      {rating != null && (
+                        <div className="activity-rating">
+                          <Star size={13} aria-hidden="true" />
+                          <strong>{rating.toFixed(1)}</strong>
+                          <span>/ 5</span>
+                          {reviews != null && (
+                            <span>· {reviews.toLocaleString('vi-VN')} đánh giá</span>
+                          )}
+                        </div>
+                      )}
+                      <div className="activity-card-footer">
+                        <span className="activity-cost">
+                          <small>
+                            {activity.estimated_cost_per_person
+                              ? 'Chi phí ước tính'
+                              : 'Chi phí hoạt động'}
+                          </small>
+                          <strong>
+                            {activity.estimated_cost_per_person
+                              ? `${money(activity.estimated_cost_per_person)}/người`
+                              : 'Chưa tính phí riêng'}
+                          </strong>
+                        </span>
+                        <div className="activity-tools">
+                          <IconButton
+                            label={`Đưa hoạt động ${index + 1} lên trước`}
+                            disabled={readonly || index === 0}
+                            onClick={() => reorder(index, -1)}
+                          >
+                            <ArrowUp size={13} />
+                          </IconButton>
+                          <IconButton
+                            label={`Đưa hoạt động ${index + 1} xuống sau`}
+                            disabled={readonly || index === current.activities.length - 1}
+                            onClick={() => reorder(index, 1)}
+                          >
+                            <ArrowDown size={13} />
+                          </IconButton>
+                          <IconButton
+                            label={`Chỉnh hoạt động ${index + 1}`}
+                            disabled={readonly}
+                            onClick={() => editDay(index)}
+                          >
+                            <Pencil size={13} />
+                          </IconButton>
+                        </div>
+                      </div>
+                      {(activity.place_source || evidence?.source) && (
+                        <div className="activity-source">
+                          <Source source={activity.place_source || evidence?.source} />
+                          {evidence?.guide_url?.startsWith('https://guide.michelin.com/') && (
+                            <ExternalLink href={evidence.guide_url}>Xem nguồn</ExternalLink>
+                          )}
+                          {placeUrl && <ExternalLink href={placeUrl}>Google Maps</ExternalLink>}
+                        </div>
                       )}
                     </div>
-                    <h4>{activity.title}</h4>
-                    {safeUrl(activity.image_url) && (
-                      <img
-                        className="activity-photo"
-                        src={safeUrl(activity.image_url)}
-                        alt={activity.place_name || activity.title}
-                        loading="lazy"
-                        onError={(event) => {
-                          event.currentTarget.hidden = true
-                        }}
-                      />
-                    )}
-                    <p>{activity.description}</p>
-                    {activity.place_name && (
-                      <button
-                        className="activity-place"
-                        onClick={() => onPlaceSelect(activity.place_name!)}
-                      >
-                        <MapPin size={14} aria-hidden="true" />
-                        <span>{activity.place_name}</span>
-                        <ArrowUpRight size={13} aria-hidden="true" />
-                      </button>
-                    )}
-                    {activity.address && <p className="activity-address">{activity.address}</p>}
-                    <div className="activity-card-footer">
-                      <span className="activity-cost">
-                        {activity.estimated_cost_per_person
-                          ? `${money(activity.estimated_cost_per_person)}/người`
-                          : 'Chưa tính phí riêng'}
-                      </span>
-                      <div className="activity-tools">
-                        <IconButton
-                          label={`Đưa hoạt động ${index + 1} lên trước`}
-                          disabled={readonly || index === 0}
-                          onClick={() => reorder(index, -1)}
-                        >
-                          <ArrowUp size={13} />
-                        </IconButton>
-                        <IconButton
-                          label={`Đưa hoạt động ${index + 1} xuống sau`}
-                          disabled={readonly || index === current.activities.length - 1}
-                          onClick={() => reorder(index, 1)}
-                        >
-                          <ArrowDown size={13} />
-                        </IconButton>
-                        <IconButton
-                          label={`Chỉnh hoạt động ${index + 1}`}
-                          disabled={readonly}
-                          onClick={() => editDay(index)}
-                        >
-                          <Pencil size={13} />
-                        </IconButton>
-                      </div>
-                    </div>
-                    {activity.place_source && (
-                      <div className="activity-source">
-                        <Source source={activity.place_source} />
-                        {placeUrl && <ExternalLink href={placeUrl}>Xem địa điểm</ExternalLink>}
-                      </div>
-                    )}
                   </div>
                 </article>
               )
@@ -218,16 +301,12 @@ export function Itinerary({
                   0,
                 ),
               )}
-              /người · phí hoạt động
+              /người · ăn uống & hoạt động
             </span>
           </div>
         </div>
       )}
       <div className="itinerary-bottom">
-        <Button variant="secondary" onClick={() => setSheet(true)}>
-          <List size={15} aria-hidden="true" />
-          Xem dạng bảng
-        </Button>
         <button
           className="text-link"
           onClick={() =>
@@ -276,36 +355,11 @@ export function Itinerary({
         </Dialog>
       )}
       {sheet && (
-        <Dialog title="Lịch trình toàn chuyến" onClose={() => setSheet(false)} wide>
-          <div className="table-scroll">
-            <table>
-              <caption className="sr-only">Lịch trình theo ngày và buổi</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Ngày</th>
-                  <th scope="col">Buổi</th>
-                  <th scope="col">Hoạt động</th>
-                  <th scope="col">Phí/người</th>
-                </tr>
-              </thead>
-              <tbody>
-                {plan.itinerary.flatMap((item) =>
-                  item.activities.map((activity, index) => (
-                    <tr key={`${item.day}-${index}`}>
-                      <td>{shortDate(item.date)}</td>
-                      <td>{timeLabels[activity.time_of_day]}</td>
-                      <td>
-                        <strong>{activity.title}</strong>
-                        <small>{activity.place_name || activity.description}</small>
-                      </td>
-                      <td>{money(activity.estimated_cost_per_person)}</td>
-                    </tr>
-                  )),
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Dialog>
+        <TripTracker
+          days={trackerDays(plan, hotelForDate, hotelText)}
+          budget={budget}
+          onClose={() => setSheet(false)}
+        />
       )}
     </div>
   )

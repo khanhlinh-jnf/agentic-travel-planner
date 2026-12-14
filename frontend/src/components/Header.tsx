@@ -1,15 +1,14 @@
-import { ArrowUpRight, Plus } from 'lucide-react'
-import { Brand, Button } from './ui'
+import { Brand } from './ui'
 
-export function Header({
-  page,
-  busy,
-  onAbout,
-}: {
-  page: string
-  busy: boolean
-  onAbout: () => void
-}) {
+const sections = [
+  ['discover', '/', 'Khám phá'],
+  ['trips', '/trips', 'Chuyến đi của tôi'],
+  ['guide', '/guide', 'Hướng dẫn'],
+  ['docs', '/docs', 'Tài liệu'],
+] as const
+
+export function Header({ page, busy }: { page: string; busy: boolean }) {
+  const selected = page === 'workspace' ? 'trips' : page
   function go(path: string) {
     if (!busy) window.location.hash = path
   }
@@ -34,38 +33,18 @@ export function Header({
         <Brand />
       </button>
       <nav className="top-nav" aria-label="Điều hướng chính">
-        <button
-          className={page === 'discover' ? 'nav-link is-current' : 'nav-link'}
-          aria-current={page === 'discover' ? 'page' : undefined}
-          onClick={() => go('/')}
-          disabled={busy}
-        >
-          Khám phá
-        </button>
-        <button
-          className={page === 'trips' ? 'nav-link is-current' : 'nav-link'}
-          aria-current={page === 'trips' ? 'page' : undefined}
-          onClick={() => go('/trips')}
-          disabled={busy}
-        >
-          Chuyến đi của tôi
-        </button>
+        {sections.map(([id, path, label]) => (
+          <button
+            key={id}
+            className="nav-link"
+            aria-current={selected === id ? 'page' : undefined}
+            onClick={() => go(path)}
+            disabled={busy}
+          >
+            {label}
+          </button>
+        ))}
       </nav>
-      <div className="header-actions">
-        <button className="about-link" onClick={onAbout}>
-          Cách hoạt động <ArrowUpRight size={14} aria-hidden="true" />
-        </button>
-        <Button
-          variant="secondary"
-          className="new-trip"
-          aria-label="Chuyến đi mới"
-          onClick={() => go('/')}
-          disabled={busy}
-        >
-          <Plus size={16} aria-hidden="true" />
-          <span>Chuyến đi mới</span>
-        </Button>
-      </div>
     </header>
   )
 }

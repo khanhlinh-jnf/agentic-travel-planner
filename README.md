@@ -150,7 +150,7 @@ Open the app at <http://127.0.0.1:8501>. API documentation is available at <http
 Use the included [Render Blueprint](render.yaml) for the React static site and one free
 FastAPI service, with a Neon Postgres database. Follow the [deployment runbook](docs/DEPLOY_RENDER_NEON.md)
 for credentials, public URLs, CORS and verification. The public configuration uses real
-Gemini, simulated travel data, browser-specific access and durable daily action limits.
+Gemini, live MCP travel data with fallback on provider errors, browser-specific access and durable daily action limits.
 
 Postgres preserves graph interrupts, itineraries, preferences, conversation and run history
 across restarts. Locally, no `DATABASE_URL` keeps the existing memory/JSON behavior;

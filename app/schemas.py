@@ -147,7 +147,9 @@ class PlaceOption(StrictModel):
     rating: float | None = Field(default=None, ge=0, le=5)
     review_count: int | None = Field(default=None, ge=0)
     price_level: str | None = None
-    source: Literal["serpapi", "mock"]
+    source: Literal["serpapi", "mock", "michelin"]
+    guide_url: str | None = None
+    suggested_dish: str | None = None
     source_url: str | None = None
     image_url: str | None = None
     observed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -213,7 +215,7 @@ class ItineraryActivity(StrictModel):
     rating: float | None = Field(default=None, ge=0, le=5)
     review_count: int | None = Field(default=None, ge=0)
     maps_url: str | None = None
-    place_source: Literal["serpapi", "mock"] | None = None
+    place_source: Literal["serpapi", "mock", "michelin"] | None = None
     image_url: str | None = None
 
 

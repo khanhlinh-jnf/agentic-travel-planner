@@ -118,9 +118,7 @@ def _payload_dict(payload: Any) -> dict[str, Any]:
     for key in ("result", "data", "response"):
         nested = payload.get(key)
         if isinstance(nested, dict) and (
-            "best_flights" in nested
-            or "other_flights" in nested
-            or "booking_options" in nested
+            "best_flights" in nested or "other_flights" in nested or "booking_options" in nested
         ):
             return nested
     return payload
@@ -175,10 +173,13 @@ def normalize_flight_search(
         *body.get("best_flights", []),
         *body.get("other_flights", []),
     ]
-    source_url = _safe_url(
-        body.get("search_metadata", {}).get("google_flights_url")
-        or body.get("search_metadata", {}).get("google_url")
-    ) or "https://www.google.com/travel/flights"
+    source_url = (
+        _safe_url(
+            body.get("search_metadata", {}).get("google_flights_url")
+            or body.get("search_metadata", {}).get("google_url")
+        )
+        or "https://www.google.com/travel/flights"
+    )
     observed = datetime.now(UTC)
     results: list[FlightOption] = []
     for raw in raw_options:
@@ -450,16 +451,13 @@ async def _search_round_trip_as_two_one_ways(
                 *(segment.flight_number for segment in outbound_option.outbound_leg.segments),
                 *(segment.flight_number for segment in return_leg.segments),
             ]
-            price_per_person = (
-                outbound_option.price_per_person + return_option.price_per_person
-            )
+            price_per_person = outbound_option.price_per_person + return_option.price_per_person
             combinations.append(
                 outbound_option.model_copy(
                     update={
                         "id": f"SF{len(combinations) + 1}",
                         "airline": " + ".join(airlines),
-                        "flight_number": " / ".join(number for number in numbers if number)
-                        or None,
+                        "flight_number": " / ".join(number for number in numbers if number) or None,
                         "return_date": return_date,
                         "price_per_person": price_per_person,
                         "total_price": price_per_person * adults,
@@ -506,9 +504,7 @@ def normalize_places(payload: Any) -> list[PlaceOption]:
     body = payload
     for key in ("result", "data", "response"):
         nested = body.get(key)
-        if isinstance(nested, dict) and (
-            "local_results" in nested or "place_results" in nested
-        ):
+        if isinstance(nested, dict) and ("local_results" in nested or "place_results" in nested):
             body = nested
             break
     raw_places = body.get("local_results") or []
@@ -557,7 +553,9 @@ async def search_places_live(*, destination: str) -> PlaceSearchResult:
             "params": {
                 "engine": "google_maps",
                 "type": "search",
-                "q": f"địa điểm tham quan nhà hàng quán ăn nổi tiếng ở {destination}",
+                # Combining attractions and restaurants into one long query can
+                # produce "Failed to retrieve maps results" for Vietnamese cities.
+                "q": f"địa điểm tham quan {destination}",
                 "hl": "vi",
                 "gl": "vn",
             },
@@ -567,12 +565,44 @@ async def search_places_live(*, destination: str) -> PlaceSearchResult:
     results = normalize_places(payload)
     if not results:
         raise InsufficientSerpApiEvidence("SerpApi Google Maps returned no usable place")
-    return PlaceSearchResult(source="serpapi", results=results, provider_call_count=1)
+    warning = None
+    try:
+        meals = normalize_places(
+            await mcp_client.call_provider_tool(
+                "serpapi",
+                "search",
+                {
+                    "params": {
+                        "engine": "google_maps",
+                        "type": "search",
+                        "q": f"nhà hàng {destination}",
+                        "hl": "vi",
+                        "gl": "vn",
+                    },
+                    "mode": "complete",
+                },
+            )
+        )
+        if meals:
+            seen = {item.name.casefold() for item in results}
+            results.extend(item for item in meals if item.name.casefold() not in seen)
+        else:
+            warning = (
+                "Google Maps chưa trả về nhà hàng. Kiểm tra lại các gợi ý ăn uống trước khi đi."
+            )
+    except Exception:
+        warning = (
+            "Chưa tra được nhà hàng qua Google Maps. Kiểm tra giờ mở cửa và thực đơn trước khi đi."
+        )
+    results = [
+        item.model_copy(update={"id": f"SP{index + 1}"}) for index, item in enumerate(results)
+    ]
+    return PlaceSearchResult(
+        source="serpapi", results=results, warning=warning, provider_call_count=2
+    )
 
 
-def _booking_offer(
-    raw: dict[str, Any], currency: str, direction: str
-) -> FlightBookingOffer | None:
+def _booking_offer(raw: dict[str, Any], currency: str, direction: str) -> FlightBookingOffer | None:
     seller = raw.get("book_with")
     if not seller:
         return None

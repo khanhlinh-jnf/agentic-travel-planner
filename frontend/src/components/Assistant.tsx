@@ -11,15 +11,19 @@ export function Assistant({
   draft,
   onDraftChange,
   onClose,
+  selections,
 }: {
   planner: Planner
   draft: string
   onDraftChange: (text: string) => void
   onClose: () => void
+  selections?: { selected_flight_id: string; hotel_selection_ids: string[] }
 }) {
   const { result, messages, events, busy, stale } = planner
   const textarea = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
+  const scrollArea = useRef<HTMLDivElement>(null)
+  const followProgress = useRef(true)
   const [validation, setValidation] = useState('')
   const pending = result?.interrupt?.kind
   const canReply = !busy && !stale && !!pending
@@ -36,6 +40,14 @@ export function Assistant({
     const target = clarifying ? card?.closest('.message') : end.current
     target?.scrollIntoView({ block: clarifying ? 'start' : 'nearest', behavior: 'smooth' })
   }, [messages.length, clarifying])
+  useEffect(() => {
+    if (!busy || !followProgress.current) return
+    const frame = requestAnimationFrame(() => {
+      const area = scrollArea.current
+      if (area) area.scrollTop = area.scrollHeight
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [busy, events.length])
   function send() {
     if (!draft.trim()) {
       setValidation('Viết thông tin bổ sung hoặc điều bạn muốn thay đổi.')
@@ -43,7 +55,7 @@ export function Assistant({
       return
     }
     void planner.resume({
-      ...(pending === 'plan_review' ? { action: 'revise' as const } : {}),
+      ...(pending === 'plan_review' ? { action: 'revise' as const, ...selections } : {}),
       message: draft.trim(),
     })
     onDraftChange('')
@@ -60,7 +72,15 @@ export function Assistant({
           <PanelLeftClose size={17} />
         </IconButton>
       </div>
-      <div className="assistant-scroll">
+      <div
+        className="assistant-scroll"
+        ref={scrollArea}
+        onScroll={() => {
+          const area = scrollArea.current
+          if (area)
+            followProgress.current = area.scrollHeight - area.scrollTop - area.clientHeight < 80
+        }}
+      >
         <div className="assistant-intro">
           <span className="assistant-avatar">
             <Compass size={21} strokeWidth={1.4} />

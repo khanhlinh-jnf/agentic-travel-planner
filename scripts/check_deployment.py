@@ -30,15 +30,24 @@ def main():
                 print("Backend unavailable after 120 seconds.", file=sys.stderr)
                 return 1
             time.sleep(3)
-    expected = {"llm_provider": "gemini", "llm_mode": "live",
-                "trip_persistence": "postgres", "travel_data_mode": "mock"}
+    expected = {
+        "llm_provider": "gemini",
+        "llm_mode": "live",
+        "trip_persistence": "postgres",
+        "travel_data_mode": "live_with_fallback",
+    }
     if any(capabilities.get(key) != value for key, value in expected.items()):
         print("Unexpected backend modes: " + json.dumps(capabilities), file=sys.stderr)
         return 1
-    preflight = Request(api_url + "/api/trips/start", method="OPTIONS", headers={
-        "Origin": ui_url, "Access-Control-Request-Method": "POST",
-        "Access-Control-Request-Headers": "content-type,x-visitor-id",
-    })
+    preflight = Request(
+        api_url + "/api/trips/start",
+        method="OPTIONS",
+        headers={
+            "Origin": ui_url,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-visitor-id",
+        },
+    )
     try:
         with urlopen(preflight, timeout=12) as response:
             if response.headers.get("Access-Control-Allow-Origin") != ui_url:

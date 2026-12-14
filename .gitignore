@@ -25,3 +25,4 @@ frontend/playwright-report/
 .taste-skill/
 frontend/.env.local
 frontend/.env.*.local
+.neon

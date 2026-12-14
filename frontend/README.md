@@ -2,6 +2,21 @@
 
 React + TypeScript + Vite client of the existing FastAPI/LangGraph/MCP application. The original `ui/streamlit_app.py` remains usable.
 
+## Illustrated guide and documentation
+
+Open `/#/guide` for the walkthrough and `/#/docs` for the architecture and revision examples.
+The guide uses screenshots of one isolated four-day trip. To refresh them, start the
+demo from the repository root and use another terminal for the capture command.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_local.py --demo --api-port 8003 --ui-port 5176
+node frontend/scripts/capture-guide.cjs
+```
+
+The capture script uses Chrome, checks the backend mode before submitting data,
+verifies the flight change and writes JPEGs to `frontend/public/guide`. Keep the dates,
+dimensions and comparison figures in `Guide.tsx` in sync with the captured trip.
+
 ## Local launch
 
 Requirements: Python 3.11+ with the repo's requirements installed and Node.js 22 LTS. Install the locked frontend dependencies:
