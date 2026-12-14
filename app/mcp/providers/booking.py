@@ -157,6 +157,9 @@ async def search_hotels_live(
         "checkout_date": check_out_date.isoformat(),
         "adults": adults,
         "currency": "vnd",
+        # The connector omits image URLs in its compact response.
+        "verbose": True,
+        "limit": settings.travel_search_max_results,
     }
     if max_price is not None:
         arguments["budget_per_night"] = max_price
@@ -194,6 +197,7 @@ async def find_hotel_by_name_live(
             "checkout_date": check_out_date.isoformat(),
             "adults": adults,
             "currency": "vnd",
+            "verbose": True,
         },
     )
     results = normalize_hotels(

@@ -104,7 +104,10 @@ def _next_handoff(queue: list[AgentName], completed: AgentName) -> tuple[list[Ag
 
 
 def _live_search_allowed(state: TravelState) -> bool:
-    return quota.total(state.get("thread_id", "")) < settings.max_external_search_calls_per_plan
+    allowed = quota.total(state.get("thread_id", "")) < settings.max_external_search_calls_per_plan
+    if not allowed and not settings.use_mock_travel_data:
+        raise RuntimeError("Đã hết lượt tra cứu trực tuyến của chuyến đi. Hãy tạo chuyến mới.")
+    return allowed
 
 
 async def load_memory_node(state: TravelState) -> dict[str, Any]:
@@ -206,18 +209,14 @@ async def swarm_entry_node(state: TravelState) -> Command:
             "agent_queue": queue,
             "active_agent": queue[0],
             "metrics": _metrics(state, handoffs=1),
-            "trace": [
-                _event("handoff", "swarm", f"handoff_to_{queue[0]}", ", ".join(queue))
-            ],
+            "trace": [_event("handoff", "swarm", f"handoff_to_{queue[0]}", ", ".join(queue))],
         },
     )
 
 
 async def flight_agent_node(state: TravelState) -> Command:
     try:
-        result = await search_flights(
-            state["trip_request"], allow_live=_live_search_allowed(state)
-        )
+        result = await search_flights(state["trip_request"], allow_live=_live_search_allowed(state))
         if not result.results:
             raise ValueError("No flight options satisfy the requested constraints")
     except Exception as exc:
@@ -260,9 +259,7 @@ async def flight_agent_node(state: TravelState) -> Command:
 
 async def hotel_agent_node(state: TravelState) -> Command:
     try:
-        result = await search_hotels(
-            state["trip_request"], allow_live=_live_search_allowed(state)
-        )
+        result = await search_hotels(state["trip_request"], allow_live=_live_search_allowed(state))
         if not result.results:
             raise ValueError("No hotel options returned")
     except Exception as exc:
@@ -305,9 +302,7 @@ async def hotel_agent_node(state: TravelState) -> Command:
 
 async def place_agent_node(state: TravelState) -> Command:
     try:
-        result = await search_places(
-            state["trip_request"], allow_live=_live_search_allowed(state)
-        )
+        result = await search_places(state["trip_request"], allow_live=_live_search_allowed(state))
         if not result.results:
             raise ValueError("No place options returned")
     except Exception as exc:
@@ -421,7 +416,9 @@ async def review_node(state: TravelState) -> dict[str, Any]:
         "revision_request": feedback,
         "trace": [_event("hitl", "human", action, feedback or "Plan approved")],
     }
-    if action == "approve" and isinstance(answer, dict):
+    if isinstance(answer, dict) and (
+        action == "approve" or answer.get("selected_flight_id") or answer.get("hotel_selection_ids")
+    ):
         update["trip_plan"] = apply_plan_selections(
             state["trip_plan"],
             state["trip_request"],

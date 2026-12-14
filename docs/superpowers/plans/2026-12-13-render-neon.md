@@ -8,6 +8,17 @@
 
 **Tech Stack:** React/Vite, FastAPI, LangGraph AsyncPostgresSaver, psycopg pools, Neon, Render Blueprint, Google GenAI.
 
+## Execution ledger
+
+- Ruling: use the official synchronous PostgresSaver through an async thread adapter instead of AsyncPostgresSaver — psycopg rejects Windows Proactor event loops, while MCP subprocesses require them. One bounded connection pool works on both Windows and Linux.
+- Durable runtime verified against a dedicated, official PostgreSQL 17 portable instance in ignored `.cache`; no Neon credentials were available. Real application lifecycle tests restore review interrupts, revise, approve, delete, enforce ownership and preserve lookup history.
+- Backend suite initially passed 94 tests; 8 browser tests passed. Final review added token non-disclosure and lookup-persistence regressions; both observed failing before fixes.
+- A fresh read-only reviewer found exported visitor tokens, missing lookup persistence, invisible delete failures and early deep-link restore. Fixed all four; a browser run now verifies a full API process restart with local trip snapshots removed, cold-start deep links, restored conversation, revision, desktop/mobile, deletion failure and retry.
+- Visitor tokens are hashed before persistence/telemetry; exported owner IDs cannot be replayed as UUID bearer tokens.
+- Render Blueprint passed the official JSON Schema. React production build passed. Final checks and provider access are recorded in the handoff.
+- External access: GitHub CLI is authenticated. User has a GitHub repo and Render account, but no Neon database yet. Neon/Render plugin connections or API tokens have not been confirmed. No public deployment has been claimed.
+- Concurrent workspace work: an external commit `5edfc03` appeared on `main`, and city/date-parser changes appeared in `app/services/llm.py` and two existing tests. Preserve those changes; do not attribute them to this deployment task or overwrite them. The only change to their semantic-cache test is formatting an overlong line for Ruff.
+
 **Spec:** User-authorized deployment work in this conversation; existing UI/backend contracts in `docs/FRONTEND_REDESIGN.md`.
 
 ## Global Constraints
@@ -33,12 +44,12 @@
 
 **Interfaces:** Database lifecycle supplies an async saver and query pool; sync preference methods retain their interface. Trip endpoints retain current response fields and add persisted conversation; a catalog lists only the current visitor's trips.
 
-- [ ] Add postgres dependencies and explicit database/public settings.
-- [ ] Write regression checks for ownership and lifecycle; verify the uncovered behavior.
-- [ ] Initialize schema and checkpointer in FastAPI lifespan, fail explicitly when required persistence is unavailable.
-- [ ] Store preferences, catalog, conversation and run history in Postgres.
-- [ ] Add catalog/deletion and owner checks; bound anonymous public mutations with persisted daily counts and concurrency admission.
-- [ ] Verify checkpoint restore across independent app lifecycles against Postgres when available.
+- [x] Add postgres dependencies and explicit database/public settings.
+- [x] Write regression checks for ownership and lifecycle; verify the uncovered behavior.
+- [x] Initialize schema and checkpointer in FastAPI lifespan, fail explicitly when required persistence is unavailable.
+- [x] Store preferences, catalog, conversation and run history in Postgres.
+- [x] Add catalog/deletion and owner checks; bound anonymous public mutations with persisted daily counts and concurrency admission.
+- [x] Verify checkpoint restore across independent app lifecycles against Postgres when available.
 
 ### Task 2: Gemini key pool
 
@@ -46,9 +57,9 @@
 
 **Interfaces:** `configured_keys(config)` merges legacy and plural settings; a locked pool selects one healthy key for each call. Provider errors keep current HTTP behavior.
 
-- [ ] Prove deduplication, rotation, cooldown and no repeated calls on 429 with fake clients.
-- [ ] Implement lazy clients per key and safe shutdown.
-- [ ] Keep singular key configuration working and update capability/launcher checks.
+- [x] Prove deduplication, rotation, cooldown and no repeated calls on 429 with fake clients.
+- [x] Implement lazy clients per key and safe shutdown.
+- [x] Keep singular key configuration working and update capability/launcher checks.
 
 ### Task 3: Deployment frontend behavior
 
@@ -56,17 +67,17 @@
 
 **Interfaces:** API calls attach the existing visitor token; health checks use bounded retries and cancellation. Mutating SSE requests are sent once after readiness.
 
-- [ ] Add backend wake progress, offline/retry states and persisted catalog reconciliation.
-- [ ] Retain browser snapshots when offline; restore editing from Postgres after backend restart.
-- [ ] Update persistence descriptions to reflect actual server capabilities.
-- [ ] Verify desktop/mobile connection states and existing core flows using Playwright.
+- [x] Add backend wake progress, offline/retry states and persisted catalog reconciliation.
+- [x] Retain browser snapshots when offline; restore editing from Postgres after backend restart.
+- [x] Update persistence descriptions to reflect actual server capabilities.
+- [x] Verify desktop/mobile connection states and existing core flows using Playwright.
 
 ### Task 4: Render packaging and final verification
 
 **Files:** `render.yaml`, `requirements-runtime.txt`, `requirements.txt`, `.python-version`, `docs/DEPLOY_RENDER_NEON.md`, README, deployment verification script.
 
-- [ ] Configure static build, Python service, health check, public origins and production settings without embedded secrets.
-- [ ] Validate Blueprint schema and install/build commands; keep runtime dependencies minimal.
-- [ ] Run backend checks, React build and browser workflows.
+- [x] Configure static build, Python service, health check, public origins and production settings without embedded secrets.
+- [x] Validate Blueprint schema and install/build commands; keep runtime dependencies minimal.
+- [x] Run backend checks, React build and browser workflows.
 - [ ] Provide exact Neon setup and Render environment instructions; deploy only through confirmed provider access.
 - [ ] Verify real database restart behavior and public URLs if credentials/connections are available; report any remaining access requirement accurately.

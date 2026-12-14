@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import ExcelJS from 'exceljs/dist/exceljs.min.js'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -25,13 +26,72 @@ async function startPlan(page: import('@playwright/test').Page) {
   await expect(page.getByRole('button', { name: 'Duyệt kế hoạch', exact: true })).toBeVisible({
     timeout: 60_000,
   })
+  await expect(page.locator('#center-tab-travel')).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('button', { name: 'Xem lịch trình chi tiết', exact: true }).click()
+  await expect(page.locator('#center-tab-itinerary')).toHaveAttribute('aria-selected', 'true')
 }
+
+test('day tracker shows meals and exports the whole itinerary with working links and formulas', async ({
+  page,
+}) => {
+  await startPlan(page)
+  await page.getByRole('button', { name: 'Xem dạng bảng' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('.tracker-day')).toHaveCount(4)
+  const rows = dialog.locator('.tracker-row')
+  const count = await rows.count()
+  const meals = rows.filter({ hasText: /Ăn (sáng|trưa|tối) ·/ })
+  await expect(meals).toHaveCount(10)
+  await expect(meals.locator('a[href^="https://www.google.com/maps/"]')).toHaveCount(10)
+  await expect(dialog).toContainText('mì Quảng đặc biệt')
+  await expect(dialog).toContainText('Quê Xưa')
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
+    await expect
+      .poll(() => dialog.locator('.tracker-list').evaluate((e) => e.scrollWidth - e.clientWidth))
+      .toBeLessThanOrEqual(1)
+    await page.screenshot({
+      path: path.join(screenshots, 'tracker-' + width + '.png'),
+      animations: 'disabled',
+    })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const violations = (
+    await new AxeBuilder({ page })
+      .include('dialog')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze()
+  ).violations
+  expect(violations).toEqual([])
+  await dialog.getByLabel('Lọc theo ngày').selectOption('2')
+  await expect(dialog.locator('.tracker-day')).toHaveCount(1)
+  const downloading = page.waitForEvent('download', { timeout: 20000 })
+  await dialog.getByRole('button', { name: 'Tải Excel toàn chuyến' }).click()
+  const download = await downloading
+  const filename = path.join(screenshots, download.suggestedFilename())
+  await download.saveAs(filename)
+  const book = new ExcelJS.Workbook()
+  await book.xlsx.load(fs.readFileSync(filename))
+  const sheet = book.getWorksheet('Lịch trình')!
+  expect(sheet.rowCount).toBe(count + 1)
+  expect(sheet.getCell('A2').value).toBeInstanceOf(Date)
+  expect(sheet.getCell('E3').hyperlink).toContain('https://www.google.com/maps/search/')
+  expect(sheet.getCell('H3').dataValidation.type).toEqual('list')
+  expect(sheet.getCell('F3').value).toEqual(120000)
+  expect(book.getWorksheet('Ngân sách')!.getCell('C2').formula).toBe("SUM('Lịch trình'!G:G)")
+  await page.keyboard.press('Escape')
+  await expect(dialog).not.toBeVisible()
+})
 
 test('discover is responsive, accessible, and uses local photographs', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)
+  await expect(page.locator('.hero-signature a')).toHaveAttribute(
+    'href',
+    'https://www.linkedin.com/in/linh-nguyen-t-khanh-9a3913341/',
+  )
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect
     .poll(() =>
@@ -65,6 +125,22 @@ test('real API workflow streams, revises selectively, looks up options, approves
   page.on('pageerror', (error) => errors.push(error.message))
   await startPlan(page)
   const originalThread = page.url().split('/trip/')[1]
+  const activity = page.locator('.agent-activity')
+  await activity.locator('summary').click()
+  const initialResult = await (await page.request.get(`/api/trips/${originalThread}`)).json()
+  const mcpCalls = initialResult.observability.latest.events.filter(
+    (event: { kind: string; status: string }) =>
+      event.kind === 'tool' && event.status === 'running',
+  )
+  await expect(activity.locator('.mcp-task')).toHaveCount(mcpCalls.length)
+  expect(mcpCalls.length).toBeGreaterThan(0)
+  await expect(activity.getByText('MCP mô phỏng', { exact: true }).first()).toBeVisible()
+  expect(
+    await page
+      .locator('.workspace-title')
+      .evaluate((element) => element.getBoundingClientRect().height),
+  ).toBeLessThan(100)
+  await activity.locator('summary').click()
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: path.join(screenshots, 'workspace-desktop.png'), fullPage: true })
   const violations = (
@@ -72,9 +148,13 @@ test('real API workflow streams, revises selectively, looks up options, approves
   ).violations
   expect(violations).toEqual([])
   const resize = page.getByRole('separator', { name: 'Chiều rộng khung trợ lý' })
+  const originalWidth = Number(await resize.getAttribute('aria-valuenow'))
   await resize.focus()
   await page.keyboard.press('ArrowRight')
-  await expect(resize).toHaveAttribute('aria-valuenow', '380')
+  await expect(resize).toHaveAttribute(
+    'aria-valuenow',
+    String(Math.min(Number(await resize.getAttribute('aria-valuemax')), originalWidth + 20)),
+  )
   await page.getByRole('button', { name: 'Thu gọn trợ lý' }).click()
   await page.getByRole('button', { name: 'Mở trợ lý' }).click()
   await page.getByRole('tab', { name: 'Di chuyển & ở' }).click()
@@ -87,9 +167,13 @@ test('real API workflow streams, revises selectively, looks up options, approves
     .locator('option')
     .evaluateAll((elements) => elements.map((element) => (element as HTMLOptionElement).value))
   if (options.length > 1) await hotelSelect.selectOption(options[1])
+  const selectedHotelText = await hotelSelect.locator('option:checked').textContent()
   await page.getByRole('tab', { name: 'Ngân sách', exact: true }).click()
   await expect(page.getByRole('heading', { name: /₫/ })).toBeVisible()
   await page.getByRole('tab', { name: 'Lịch trình', exact: true }).click()
+  await expect(page.locator('.day-accommodation strong')).toHaveText(
+    selectedHotelText!.split(' · ')[0],
+  )
   await page.getByRole('button', { name: 'Chỉnh ngày 1', exact: true }).click()
   await page
     .getByLabel('Bạn muốn thay đổi gì?')
@@ -103,6 +187,7 @@ test('real API workflow streams, revises selectively, looks up options, approves
   expect(page.url()).toContain(originalThread)
   const response = await page.request.get(`/api/trips/${originalThread}`)
   const body = await response.json()
+  if (options.length > 1) expect(body.state.trip_plan.hotel_stays[0].hotel.id).toBe(options[1])
   expect(
     body.observability.runs
       .at(-1)
@@ -182,15 +267,54 @@ test('a missing backend thread retains an honest read-only local snapshot', asyn
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Đà Nẵng')
 })
 
+test('provider photos load, keep map actions, and show an honest broken-image state', async ({
+  page,
+}) => {
+  await startPlan(page)
+  const thread = page.url().split('/trip/')[1]
+  // Test-only imagery on the offline fixture; production provider results are unchanged.
+  const image = new URL('/images/da-nang.webp?test=provider-photo', page.url()).href
+  await page.route(`**/api/trips/${thread}`, async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    const activity = body.state.trip_plan.itinerary[0].activities.find(
+      (item: { place_name: string | null }) => item.place_name,
+    )
+    activity.image_url = image
+    await route.fulfill({ response, json: body })
+  })
+  await page.reload()
+  const media = page.locator('.activity-media').first()
+  await page.getByRole('button', { name: 'Xem lịch trình chi tiết', exact: true }).click()
+  await media.scrollIntoViewIfNeeded()
+  await expect(media.locator('.provider-photo')).toHaveAttribute('data-state', 'loaded')
+  const mapAction = media.getByRole('button', { name: /trên bản đồ/ })
+  await mapAction.click()
+  await expect(page.locator('.activity-card.is-selected')).toHaveCount(1)
+  const height = await media.evaluate((element) => element.getBoundingClientRect().height)
+  await page.route('**/images/da-nang.webp?test=provider-photo', (route) => route.abort())
+  await page.reload()
+  await page.getByRole('button', { name: 'Xem lịch trình chi tiết', exact: true }).click()
+  await media.scrollIntoViewIfNeeded()
+  await expect(media.locator('.provider-photo')).toHaveAttribute('data-state', 'error')
+  await expect(media.getByText('Ảnh tạm thời không tải được')).toBeVisible()
+  expect(await media.evaluate((element) => element.getBoundingClientRect().height)).toBeCloseTo(
+    height,
+    -1,
+  )
+})
+
 test('reduced motion and keyboard navigation stay usable', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Đến nội dung chính' })).toBeFocused()
-  await page.getByRole('button', { name: 'Cách hoạt động' }).click()
+  await page.getByRole('button', { name: 'Hướng dẫn' }).click()
+  await page.getByRole('button', { name: 'Phóng to ảnh bước 1', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).not.toBeVisible()
+  await page.locator('.top-nav').getByText('Khám phá').click()
   expect(
     await page.locator('.hero-copy').evaluate((element) => getComputedStyle(element).animationName),
   ).toBe('none')

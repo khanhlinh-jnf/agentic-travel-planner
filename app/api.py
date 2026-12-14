@@ -333,6 +333,8 @@ async def flight_booking_options(
     calls = quota.total(thread_id)
     minimum_calls = 1 if flight.booking_token else 2
     allow_live = calls + minimum_calls <= settings.max_external_search_calls_per_plan
+    if not allow_live and not settings.use_mock_travel_data:
+        raise HTTPException(status_code=409, detail="Đã hết lượt tra cứu trực tuyến của chuyến đi.")
     result = await lookup_run(
         thread_id, values.get("user_id", "demo-user"), "flight_lookup",
         get_flight_booking_options,
@@ -363,6 +365,8 @@ async def hotel_details(thread_id: str, payload: OptionDetailRequest) -> dict[st
     ):
         raise HTTPException(status_code=409, detail="Trip request is incomplete")
     calls = quota.total(thread_id)
+    if calls >= settings.max_external_search_calls_per_plan and not settings.use_mock_travel_data:
+        raise HTTPException(status_code=409, detail="Đã hết lượt tra cứu trực tuyến của chuyến đi.")
     result = await lookup_run(
         thread_id, values.get("user_id", "demo-user"), "hotel_lookup", get_hotel_detail,
         hotel=hotel,

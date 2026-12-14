@@ -142,7 +142,20 @@ Open the app at <http://127.0.0.1:8501>. API documentation is available at <http
 - This is a planning assistant, not a booking service: it does not pay, sign in, submit booking forms, or hold inventory.
 - Travel budget (VND) and LLM operating cost (USD) are intentionally shown separately.
 - Langfuse tracing is optional. By default, prompt and output content are not exported (`TELEMETRY_CAPTURE_CONTENT=false`).
-- Trip state is in-memory for this demo; start a new trip after restarting the backend.
+- With `DATABASE_URL`, Postgres preserves trip state across backend restarts. Without it,
+  the local demo uses memory and browser snapshots become read-only after a restart.
+
+## Deploy a public demo
+
+Use the included [Render Blueprint](render.yaml) for the React static site and one free
+FastAPI service, with a Neon Postgres database. Follow the [deployment runbook](docs/DEPLOY_RENDER_NEON.md)
+for credentials, public URLs, CORS and verification. The public configuration uses real
+Gemini, live MCP travel data with fallback on provider errors, browser-specific access and durable daily action limits.
+
+Postgres preserves graph interrupts, itineraries, preferences, conversation and run history
+across restarts. Locally, no `DATABASE_URL` keeps the existing memory/JSON behavior;
+`--demo` explicitly stays offline. Add comma-separated `GEMINI_API_KEYS` for additional
+keys; these merge with the existing `GEMINI_API_KEY`, without automatic quota retries.
 
 ## Evaluation
 

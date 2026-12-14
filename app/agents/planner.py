@@ -16,6 +16,8 @@ from app.schemas import (
     TripRequest,
 )
 from app.services.budget import calculate_budget
+from app.services.dining import dining_options, food_place
+from app.services.itinerary_content import fill_meals, is_meal
 from app.services.llm import draft_narrative
 
 
@@ -67,23 +69,7 @@ def _hotel_stays(
     ]
 
 
-def _attach_place_evidence(
-    narrative: PlanNarrative, places: list[PlaceOption]
-) -> PlanNarrative:
-    if not places:
-        return narrative
-    cursor = 0
-    eligible_words = (
-        "ăn",
-        "ẩm thực",
-        "tham quan",
-        "khám phá",
-        "bảo tàng",
-        "chợ",
-        "biển",
-        "cà phê",
-        "cafe",
-    )
+def _attach_place_evidence(narrative: PlanNarrative, places: list[PlaceOption]) -> PlanNarrative:
     transport_words = (
         "bay",
         "chuyến bay",
@@ -94,14 +80,14 @@ def _attach_place_evidence(
         "trả phòng",
         "check-out",
     )
-    meal_words = ("ăn", "ẩm thực", "bữa", "hải sản", "nhà hàng", "quán")
     days: list[ItineraryDay] = []
     for day in narrative.itinerary:
         activities = []
-        used_meal_places: set[str] = set()
         for activity in day.activities:
-            activity_text = f"{activity.title} {activity.description}".casefold()
-            if any(word in activity_text for word in transport_words):
+            activity_text = activity.title.casefold()
+            if not is_meal(activity.title) and any(
+                word in activity_text for word in transport_words
+            ):
                 activities.append(
                     activity.model_copy(
                         update={
@@ -113,6 +99,7 @@ def _attach_place_evidence(
                             "review_count": None,
                             "maps_url": None,
                             "place_source": None,
+                            "image_url": None,
                         }
                     )
                 )
@@ -126,14 +113,17 @@ def _attach_place_evidence(
                 ),
                 None,
             )
-            eligible = any(word in activity_text for word in eligible_words)
+            if matched_place and is_meal(activity.title) and not food_place(matched_place):
+                matched_place = None
             if matched_place:
                 place = matched_place
-            elif eligible:
-                place = places[cursor % len(places)]
-                cursor += 1
             else:
-                if activity.place_name:
+                if (
+                    activity.place_name
+                    or activity.maps_url
+                    or activity.image_url
+                    or activity.address
+                ):
                     activity = activity.model_copy(
                         update={
                             "place_name": None,
@@ -142,16 +132,11 @@ def _attach_place_evidence(
                             "review_count": None,
                             "maps_url": None,
                             "place_source": None,
+                            "image_url": None,
                         }
                     )
                 activities.append(activity)
                 continue
-            place_key = place.name.casefold()
-            is_meal = any(word in activity_text for word in meal_words)
-            if is_meal and place_key in used_meal_places:
-                continue
-            if is_meal:
-                used_meal_places.add(place_key)
             activities.append(
                 activity.model_copy(
                     update={
@@ -179,8 +164,23 @@ def build_plan(
     revision_instruction: str = "",
 ) -> TripPlan:
     flight, hotel = _require_options(flights, hotels)
-    place_options = places or []
-    stays = _hotel_stays(request, hotels, revision_instruction)
+    if current_plan:
+        flight = next(
+            (item for item in flights if item.id == current_plan.selected_flight_id), flight
+        )
+        hotel = next(
+            (item for item in hotels if item.id == current_plan.selected_hotel_id),
+            current_plan.recommended_hotel,
+        )
+    place_options = dining_options(request, places or [])
+    stays = _hotel_stays(request, [hotel])
+    if (
+        current_plan
+        and current_plan.hotel_stays
+        and current_plan.hotel_stays[0].check_in_date == request.departure_date
+        and current_plan.hotel_stays[-1].check_out_date == request.return_date
+    ):
+        stays = current_plan.hotel_stays
     narrative = draft_narrative(
         request,
         flight,
@@ -189,22 +189,58 @@ def build_plan(
         current_plan=current_plan,
         revision_instruction=revision_instruction,
     )
+    # Do not place meals or visits outside the time actually spent at destination.
+    arrival = (
+        flight.outbound_leg.segments[-1].arrival_at
+        if flight.outbound_leg and flight.outbound_leg.segments
+        else None
+    )
+    departure = (
+        flight.return_leg.segments[0].departure_at
+        if flight.return_leg and flight.return_leg.segments
+        else None
+    )
+    periods = {"morning": (6, 12), "afternoon": (12, 18), "evening": (18, 24)}
+    filtered_days = []
+    for day in narrative.itinerary:
+        activities = []
+        for activity in day.activities:
+            if activity.time_of_day in periods:
+                start, end = periods[activity.time_of_day]
+                if is_meal(activity.title):
+                    start, end = {"morning": (6, 10), "afternoon": (11, 15), "evening": (18, 22)}[
+                        activity.time_of_day
+                    ]
+                if arrival and (
+                    day.date < arrival.date() or day.date == arrival.date() and end <= arrival.hour
+                ):
+                    continue
+                if departure and (
+                    day.date > departure.date()
+                    or day.date == departure.date()
+                    and start >= max(0, departure.hour - 2)
+                ):
+                    continue
+            activities.append(activity)
+        filtered_days.append(day.model_copy(update={"activities": activities}))
+    narrative = narrative.model_copy(update={"itinerary": filtered_days})
+    fill_meals(narrative, request, place_options, revision_instruction)
     narrative = _attach_place_evidence(narrative, place_options)
+    scheduled = {a.place_name for day in narrative.itinerary for a in day.activities}
+    place_options = [p for p in place_options if p.source != "michelin" or p.name in scheduled]
     budget = calculate_budget(request, flight, hotel, narrative.itinerary, stays)
     warnings = list(narrative.warnings)
     if flight.source == "mock" or hotel.source == "mock":
         warnings.append("Một phần dữ liệu giá đang dùng mock; không dùng để đặt chỗ.")
     if budget.is_over_budget:
-        warnings.append(
-            f"Kế hoạch đang vượt ngân sách {abs(budget.remaining_budget):,} VND."
-        )
+        warnings.append(f"Kế hoạch đang vượt ngân sách {abs(budget.remaining_budget):,} VND.")
     return TripPlan(
         selected_flight_id=flight.id,
         selected_hotel_id=hotel.id,
         recommended_flight=flight,
-        alternative_flights=flights[1:],
+        alternative_flights=[item for item in flights if item.id != flight.id],
         recommended_hotel=hotel,
-        alternative_hotels=hotels[1:],
+        alternative_hotels=[item for item in hotels if item.id != hotel.id],
         hotel_stays=stays,
         places=place_options,
         itinerary=narrative.itinerary,

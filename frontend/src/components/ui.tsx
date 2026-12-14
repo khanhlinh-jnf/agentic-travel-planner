@@ -81,7 +81,9 @@ export function Source({ source }: { source?: string | null }) {
           ? 'Google · SerpApi'
           : source === 'booking'
             ? 'Booking MCP'
-            : source || 'Chưa có nguồn'}
+            : source === 'michelin'
+              ? 'MICHELIN Guide'
+              : source || 'Chưa có nguồn'}
     </span>
   )
 }

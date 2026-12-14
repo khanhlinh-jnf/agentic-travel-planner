@@ -164,6 +164,8 @@ async def test_live_mcp_tool_contracts_are_normalized(monkeypatch) -> None:
     assert calls[1][2]["params"]["departure_token"] == "departure-token"
     assert calls[2][0:2] == ("booking", "search_hotels")
     assert calls[2][2]["checkin_date"] == "2099-10-15"
+    assert calls[2][2]["verbose"] is True  # Compact Booking payloads omit image URLs.
+    assert calls[2][2]["limit"] == service.settings.travel_search_max_results
 
 
 @pytest.mark.asyncio

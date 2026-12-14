@@ -12,18 +12,23 @@ import {
 } from 'lucide-react'
 import type { SavedTrip } from '../lib/types'
 import { destinationImage, money, shortDate } from '../lib/content'
-import { Button, Dialog, EmptyState, IconButton } from '../components/ui'
+import { Alert, Button, Dialog, EmptyState, IconButton } from '../components/ui'
 
 export function MyTrips({
   trips,
   onRemove,
+  durable = false,
+  error = '',
 }: {
   trips: SavedTrip[]
-  onRemove: (id: string) => void
+  onRemove: (id: string) => Promise<boolean>
+  durable?: boolean
+  error?: string
 }) {
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [removeId, setRemoveId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const visible = trips.filter(
     (trip) =>
       (filter === 'all' ||
@@ -47,7 +52,9 @@ export function MyTrips({
           <p>
             Kế hoạch đã tạo, những nơi đang muốn đến.
             <br />
-            Tất cả được lưu trên trình duyệt này.
+            {durable
+              ? 'Kế hoạch được lưu trên máy chủ, dành cho trình duyệt này.'
+              : 'Tất cả được lưu trên trình duyệt này.'}
           </p>
         </div>
         <Button
@@ -59,6 +66,7 @@ export function MyTrips({
           Lên kế hoạch mới
         </Button>
       </div>
+      {error && !removeId && <Alert>{error}</Alert>}
       <div className="trips-toolbar">
         <div className="filter-buttons" aria-label="Lọc chuyến đi">
           {[
@@ -203,24 +211,32 @@ export function MyTrips({
         </EmptyState>
       )}
       <p className="local-storage-note">
-        Tối đa 12 chuyến gần nhất được lưu trong trình duyệt này. Xóa dữ liệu trình duyệt sẽ xóa các
-        bản lưu. Phiên chỉnh sửa phụ thuộc backend đang chạy.
+        {durable
+          ? 'Hiển thị 12 chuyến gần nhất. Kế hoạch được lưu trên máy chủ. Xóa dữ liệu trình duyệt sẽ mất mã truy cập; chưa có tài khoản để khôi phục trên thiết bị khác.'
+          : 'Tối đa 12 chuyến gần nhất được lưu trong trình duyệt này. Xóa dữ liệu trình duyệt sẽ xóa các bản lưu. Phiên chỉnh sửa phụ thuộc backend đang chạy.'}
       </p>
       {removeId && (
         <Dialog title="Xóa bản lưu chuyến đi?" onClose={() => setRemoveId(null)}>
-          <p>Bản lưu sẽ được xóa khỏi trình duyệt này. Thao tác này không hủy vé hoặc đặt phòng.</p>
+          {error && <Alert>{error}</Alert>}
+          <p>
+            Kế hoạch sẽ được xóa trên máy chủ và khỏi trình duyệt này. Thao tác này không hủy vé
+            hoặc đặt phòng.
+          </p>
           <div className="dialog-actions">
             <Button variant="ghost" onClick={() => setRemoveId(null)}>
               Giữ lại
             </Button>
             <Button
               variant="danger"
-              onClick={() => {
-                onRemove(removeId)
-                setRemoveId(null)
+              disabled={deleting}
+              onClick={async () => {
+                setDeleting(true)
+                const removed = await onRemove(removeId)
+                if (removed) setRemoveId(null)
+                setDeleting(false)
               }}
             >
-              Xóa bản lưu
+              {deleting ? 'Đang xóa…' : 'Xóa bản lưu'}
             </Button>
           </div>
         </Dialog>

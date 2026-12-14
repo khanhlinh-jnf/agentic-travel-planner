@@ -1,9 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
 import {
   ArrowLeft,
+  ArrowRight,
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronRight,
   Compass,
   Download,
@@ -17,8 +19,16 @@ import {
   X,
 } from 'lucide-react'
 import type { Planner } from '../lib/usePlanner'
-import { destinationImage, money, shortDate } from '../lib/content'
+import { money, shortDate } from '../lib/content'
 import { hotelNights, previewBudget } from '../lib/budget'
+import {
+  panelWidths,
+  desktopWorkspaceWidth,
+  PANEL_GAP,
+  PANEL_MIN,
+  DETAILS_MIN,
+} from '../lib/workspaceLayout'
+import type { PanelRatios } from '../lib/workspaceLayout'
 import { Assistant } from '../components/Assistant'
 import { Itinerary } from '../components/Itinerary'
 import { TravelOptions } from '../components/TravelOptions'
@@ -37,18 +47,56 @@ export function Workspace({ planner }: { planner: Planner }) {
   const plan = result?.state.trip_plan
   const trip = result?.state.trip_request
   const [day, setDay] = useState(1)
-  const [tab, setTab] = useState<CenterTab>('itinerary')
+  const [tab, setTab] = useState<CenterTab>('travel')
   const [mobileTab, setMobileTab] = useState<MobileTab>('itinerary')
   const [assistantVisible, setAssistantVisible] = useState(true)
   const [mapVisible, setMapVisible] = useState(true)
-  const [assistantWidth, setAssistantWidth] = useState(360)
-  const [mapWidth, setMapWidth] = useState(340)
+  const [assistantWidth, setAssistantWidth] = useState(
+    () => panelWidths(desktopWorkspaceWidth(window.innerWidth)).assistant,
+  )
+  const [mapWidth, setMapWidth] = useState(
+    () => panelWidths(desktopWorkspaceWidth(window.innerWidth)).map,
+  )
   const [selectedPlace, setSelectedPlace] = useState<string | null>(null)
   const [flightId, setFlightId] = useState('')
   const [hotelIds, setHotelIds] = useState<string[]>([])
   const [draft, setDraft] = useState('')
   const [approve, setApprove] = useState(false)
   const [notice, setNotice] = useState('')
+  const centerScroll = useRef<HTMLDivElement>(null)
+  const workspaceGrid = useRef<HTMLDivElement>(null)
+  const customRatios = useRef<PanelRatios | null>(null)
+  useEffect(() => {
+    function fitPanels() {
+      const widths = panelWidths(
+        workspaceGrid.current?.clientWidth || desktopWorkspaceWidth(window.innerWidth),
+        customRatios.current,
+      )
+      setAssistantWidth(widths.assistant)
+      setMapWidth(widths.map)
+    }
+    function fitHeight() {
+      const grid = workspaceGrid.current
+      if (!grid) return
+      const height = `${Math.max(420, window.innerHeight - grid.getBoundingClientRect().top - window.scrollY - 18)}px`
+      if (grid.style.getPropertyValue('--workspace-height') !== height)
+        grid.style.setProperty('--workspace-height', height)
+    }
+    const observer = new ResizeObserver(fitHeight)
+    if (workspaceGrid.current?.parentElement) observer.observe(workspaceGrid.current.parentElement)
+    window.addEventListener('resize', fitPanels)
+    window.addEventListener('resize', fitHeight)
+    fitPanels()
+    fitHeight()
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', fitPanels)
+      window.removeEventListener('resize', fitHeight)
+    }
+  }, [])
+  useEffect(() => {
+    if (centerScroll.current) centerScroll.current.scrollTop = 0
+  }, [tab, day])
   useEffect(() => {
     if (plan) {
       setFlightId(plan.selected_flight_id)
@@ -72,6 +120,7 @@ export function Workspace({ planner }: { planner: Planner }) {
   }, [mobileTab, selectedPlace])
   const onMapSelect = useCallback(
     (name: string) => {
+      if (name) setTab('itinerary')
       setSelectedPlace(name || null)
       if (!name) return
       const matchingDay = plan?.itinerary.find((item) =>
@@ -118,27 +167,43 @@ export function Workspace({ planner }: { planner: Planner }) {
   const canEdit = !busy && !stale && result?.interrupt?.kind === 'plan_review'
   // On desktop the map joins the grid only once there are places to plot.
   const mapDocked = mapVisible && !!plan
-  const image = destinationImage(trip?.destination)
   const tabs: { id: CenterTab; label: string; icon: typeof List }[] = [
-    { id: 'itinerary', label: 'Lịch trình', icon: List },
     { id: 'travel', label: 'Di chuyển & ở', icon: Plane },
+    { id: 'itinerary', label: 'Lịch trình', icon: List },
     { id: 'budget', label: 'Ngân sách', icon: Wallet },
   ]
+  function maximumPanelWidth(which: 'assistant' | 'map') {
+    const width = workspaceGrid.current?.clientWidth || desktopWorkspaceWidth(window.innerWidth)
+    const otherVisible = which === 'assistant' ? mapDocked : assistantVisible
+    return Math.max(
+      PANEL_MIN,
+      width -
+        DETAILS_MIN -
+        PANEL_GAP * (otherVisible ? 2 : 1) -
+        (otherVisible ? (which === 'assistant' ? mapWidth : assistantWidth) : 0),
+    )
+  }
+  function updatePanel(next: number, which: 'assistant' | 'map') {
+    const value = Math.round(Math.max(PANEL_MIN, Math.min(maximumPanelWidth(which), next)))
+    const available = Math.max(
+      1,
+      (workspaceGrid.current?.clientWidth || desktopWorkspaceWidth(window.innerWidth)) -
+        PANEL_GAP * 2,
+    )
+    customRatios.current = {
+      assistant: (which === 'assistant' ? value : assistantWidth) / available,
+      map: (which === 'map' ? value : mapWidth) / available,
+    }
+    if (which === 'assistant') setAssistantWidth(value)
+    else setMapWidth(value)
+  }
   function resize(event: PointerEvent<HTMLDivElement>, which: 'assistant' | 'map') {
     const node = event.currentTarget
     node.setPointerCapture(event.pointerId)
     const startX = event.clientX
     const initial = which === 'assistant' ? assistantWidth : mapWidth
     function move(moveEvent: globalThis.PointerEvent) {
-      const next = Math.max(
-        260,
-        Math.min(
-          which === 'assistant' ? 420 : 480,
-          initial + (moveEvent.clientX - startX) * (which === 'assistant' ? 1 : -1),
-        ),
-      )
-      if (which === 'assistant') setAssistantWidth(next)
-      else setMapWidth(next)
+      updatePanel(initial + (moveEvent.clientX - startX) * (which === 'assistant' ? 1 : -1), which)
     }
     function end() {
       node.removeEventListener('pointermove', move)
@@ -189,17 +254,9 @@ export function Workspace({ planner }: { planner: Planner }) {
       </div>
       <div className="workspace-title">
         <div>
-          <span className="eyebrow">HÀNH TRÌNH CỦA BẠN</span>
           <h1>
-            {trip?.destination ? (
-              <>
-                Một chuyến <em>{trip.destination}.</em>
-              </>
-            ) : (
-              <>
-                Chuyến đi <em>đang thành hình.</em>
-              </>
-            )}
+            {trip?.destination || 'Chuyến đi mới'}
+            {trip?.origin && <span className="trip-origin">từ {trip.origin}</span>}
           </h1>
           <div className="trip-facts">
             {trip?.departure_date && (
@@ -309,6 +366,7 @@ export function Workspace({ planner }: { planner: Planner }) {
       </div>
       <div
         className={`workspace-grid ${!assistantVisible ? 'without-assistant' : ''} ${!mapDocked ? 'without-map' : ''}`}
+        ref={workspaceGrid}
         style={
           {
             '--assistant-width': `${assistantWidth}px`,
@@ -323,6 +381,14 @@ export function Workspace({ planner }: { planner: Planner }) {
         >
           <Assistant
             planner={planner}
+            selections={
+              plan
+                ? {
+                    selected_flight_id: flightId || plan.selected_flight_id,
+                    hotel_selection_ids: hotelIds,
+                  }
+                : undefined
+            }
             draft={draft}
             onDraftChange={setDraft}
             onClose={() => {
@@ -337,17 +403,15 @@ export function Workspace({ planner }: { planner: Planner }) {
             role="separator"
             aria-label="Chiều rộng khung trợ lý"
             aria-orientation="vertical"
-            aria-valuemin={260}
-            aria-valuemax={420}
+            aria-valuemin={280}
+            aria-valuemax={Math.round(maximumPanelWidth('assistant'))}
             aria-valuenow={assistantWidth}
             tabIndex={0}
             onPointerDown={(event) => resize(event, 'assistant')}
             onKeyDown={(event) => {
               if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                 event.preventDefault()
-                setAssistantWidth((value) =>
-                  Math.max(260, Math.min(420, value + (event.key === 'ArrowRight' ? 20 : -20))),
-                )
+                updatePanel(assistantWidth + (event.key === 'ArrowRight' ? 20 : -20), 'assistant')
               }
             }}
           />
@@ -401,6 +465,7 @@ export function Workspace({ planner }: { planner: Planner }) {
           </div>
           <div
             className="center-scroll"
+            ref={centerScroll}
             id="center-content"
             role="tabpanel"
             aria-labelledby={`center-tab-${tab}`}
@@ -409,36 +474,17 @@ export function Workspace({ planner }: { planner: Planner }) {
               <>
                 {tab === 'itinerary' && (
                   <>
-                    <div className={`trip-cover ${image ? '' : 'trip-cover--plain'}`}>
-                      {image && (
-                        <img
-                          src={image}
-                          alt={`Cảnh quan ${trip?.destination}`}
-                          width="900"
-                          height="360"
-                        />
-                      )}
-                      <div>
-                        <span>{trip?.destination}</span>
-                        <p>
-                          {trip?.interests?.length
-                            ? trip.interests.join(' · ')
-                            : 'Lịch trình dành cho bạn'}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="plan-introduction">
+                    <details className="plan-introduction">
+                      <summary>
+                        <Compass size={15} aria-hidden="true" />
+                        <span>Về lịch trình này</span>
+                        <ChevronDown size={14} aria-hidden="true" />
+                      </summary>
                       <p>{plan.rationale}</p>
-                      <div>
-                        <span>
-                          <Wallet size={14} />
-                          {money(budget.estimated_total)}
-                        </span>
-                        <span>{plan.itinerary.length} ngày để khám phá</span>
-                      </div>
-                    </div>
+                    </details>
                     <Itinerary
                       plan={plan}
+                      budget={budget}
                       previous={previous?.state.trip_plan}
                       day={day}
                       onDayChange={(value) => {
@@ -449,11 +495,14 @@ export function Workspace({ planner }: { planner: Planner }) {
                       onPlaceSelect={onItineraryPlace}
                       onRevise={revise}
                       readonly={!canEdit}
+                      hotelsByNight={selectedHotels}
+                      onChangeHotel={() => setTab('travel')}
                     />
                   </>
                 )}
                 {tab === 'travel' && (
                   <TravelOptions
+                    travelers={trip?.travelers}
                     key={`${result!.thread_id}-${result!.observability.runs.length}`}
                     plan={plan}
                     threadId={result!.thread_id}
@@ -480,6 +529,13 @@ export function Workspace({ planner }: { planner: Planner }) {
                       ))}
                     </ul>
                   </details>
+                )}
+                {tab === 'travel' && (
+                  <div className="travel-next">
+                    <Button onClick={() => setTab('itinerary')}>
+                      Xem lịch trình chi tiết <ArrowRight size={18} aria-hidden="true" />
+                    </Button>
+                  </div>
                 )}
               </>
             ) : busy ? (
@@ -559,17 +615,15 @@ export function Workspace({ planner }: { planner: Planner }) {
             role="separator"
             aria-label="Chiều rộng bản đồ"
             aria-orientation="vertical"
-            aria-valuemin={260}
-            aria-valuemax={480}
+            aria-valuemin={280}
+            aria-valuemax={Math.round(maximumPanelWidth('map'))}
             aria-valuenow={mapWidth}
             tabIndex={0}
             onPointerDown={(event) => resize(event, 'map')}
             onKeyDown={(event) => {
               if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                 event.preventDefault()
-                setMapWidth((value) =>
-                  Math.max(260, Math.min(480, value + (event.key === 'ArrowLeft' ? 20 : -20))),
-                )
+                updatePanel(mapWidth + (event.key === 'ArrowLeft' ? 20 : -20), 'map')
               }
             }}
           />

@@ -14,6 +14,7 @@ import { Alert, Button, Dialog } from '../components/ui'
 import type { Capabilities } from '../lib/types'
 
 export function Discover({
+  demo = false,
   onStart,
   capabilities,
   connecting = false,
@@ -21,8 +22,9 @@ export function Discover({
   onStart: (message: string) => void
   capabilities: Capabilities | null
   connecting?: boolean
+  demo?: boolean
 }) {
-  const [prompt, setPrompt] = useState('')
+  const [prompt, setPrompt] = useState(demo ? 'Tôi muốn đi Đà Nẵng.' : '')
   const [preferences, setPreferences] = useState(false)
   const [travelers, setTravelers] = useState(2)
   const [origin, setOrigin] = useState('TP.HCM')
@@ -86,8 +88,16 @@ export function Discover({
           <p className="hero-signature">
             <span className="tiny-line" aria-hidden="true" />
             <span>
-              A personal project by <strong>Khánh Linh</strong> — built for someone who would always
-              rather be somewhere new.
+              A personal project by{' '}
+              <a
+                href="https://www.linkedin.com/in/linh-nguyen-t-khanh-9a3913341/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Khánh Linh trên LinkedIn (mở tab mới)"
+              >
+                Khánh Linh
+              </a>{' '}
+              — built for someone who would always rather be somewhere new.
             </span>
           </p>
         </div>

@@ -11,6 +11,7 @@ from app.schemas import (
     ItineraryDay,
     TripRequest,
 )
+from app.services.itinerary_content import is_meal
 
 FOOD_PER_PERSON_PER_DAY = 350_000
 LOCAL_TRANSPORT_PER_DAY = 250_000
@@ -95,6 +96,8 @@ def calculate_budget(
     activities = 0
     for day in itinerary:
         for activity in day.activities:
+            if is_meal(activity.title):
+                continue
             total = activity.estimated_cost_per_person * request.travelers
             activities += total
             line_items.append(
@@ -108,7 +111,19 @@ def calculate_budget(
                 )
             )
 
-    food = FOOD_PER_PERSON_PER_DAY * request.travelers * trip_days
+    meal_daily = [
+        sum(a.estimated_cost_per_person for a in day.activities if is_meal(a.title))
+        for day in itinerary
+    ]
+    daily_food = [
+        (
+            meal_daily[index]
+            if index < len(meal_daily) and meal_daily[index]
+            else FOOD_PER_PERSON_PER_DAY
+        )
+        for index in range(trip_days)
+    ]
+    food = sum(daily_food) * request.travelers
     local_transport = LOCAL_TRANSPORT_PER_DAY * trip_days
     for day_index in range(trip_days):
         line_items.append(
@@ -116,8 +131,8 @@ def calculate_budget(
                 category="food",
                 label=f"Ăn uống ngày {day_index + 1}",
                 quantity=request.travelers,
-                unit_price=FOOD_PER_PERSON_PER_DAY,
-                total=FOOD_PER_PERSON_PER_DAY * request.travelers,
+                unit_price=daily_food[day_index],
+                total=daily_food[day_index] * request.travelers,
             )
         )
         line_items.append(

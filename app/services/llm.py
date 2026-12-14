@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date, time, timedelta
+from datetime import date, time
 from functools import lru_cache
 from time import perf_counter
 from types import SimpleNamespace
@@ -16,8 +16,6 @@ from app.prompts import registry
 from app.schemas import (
     FlightOption,
     HotelOption,
-    ItineraryActivity,
-    ItineraryDay,
     PlaceOption,
     PlanNarrative,
     RevisionIntent,
@@ -117,9 +115,9 @@ def _use_offline_fallback() -> bool:
 
 def _model_for_prompt(prompt):
     model = prompt.config.get("model") or settings.llm_model
-    mismatch = (
-        settings.llm_provider == "gemini" and not model.startswith("gemini-")
-    ) or (settings.llm_provider == "openai" and model.startswith("gemini-"))
+    mismatch = (settings.llm_provider == "gemini" and not model.startswith("gemini-")) or (
+        settings.llm_provider == "openai" and model.startswith("gemini-")
+    )
     if mismatch:
         raise LLMConfigurationError("LLM_MODEL không khớp LLM_PROVIDER. Kiểm tra cấu hình .env.")
     return model
@@ -134,7 +132,8 @@ def _gemini_generate(messages, schema, model, cap):
             role="model" if message["role"] == "assistant" else "user",
             parts=[types.Part.from_text(text=message["content"])],
         )
-        for message in messages if message["role"] != "system"
+        for message in messages
+        if message["role"] != "system"
     ]
     config = types.GenerateContentConfig(
         system_instruction=system,
@@ -148,9 +147,7 @@ def _gemini_generate(messages, schema, model, cap):
     try:
         client = _gemini_client()
         _record_live_call()
-        response = client.models.generate_content(
-            model=model, contents=contents, config=config
-        )
+        response = client.models.generate_content(model=model, contents=contents, config=config)
     except LLMProviderError:
         raise
     except Exception as exc:
@@ -171,13 +168,17 @@ def _gemini_generate(messages, schema, model, cap):
             ) from exc
         raise LLMProviderError("Chưa nhận được phản hồi từ Gemini. Hãy thử lại sau.") from exc
     usage = getattr(response, "usage_metadata", None)
-    normalized = None if usage is None else SimpleNamespace(
-        prompt_tokens=getattr(usage, "prompt_token_count", 0) or 0,
-        completion_tokens=(getattr(usage, "candidates_token_count", 0) or 0)
-        + (getattr(usage, "thoughts_token_count", 0) or 0),
-        prompt_tokens_details=SimpleNamespace(
-            cached_tokens=getattr(usage, "cached_content_token_count", 0) or 0
-        ),
+    normalized = (
+        None
+        if usage is None
+        else SimpleNamespace(
+            prompt_tokens=getattr(usage, "prompt_token_count", 0) or 0,
+            completion_tokens=(getattr(usage, "candidates_token_count", 0) or 0)
+            + (getattr(usage, "thoughts_token_count", 0) or 0),
+            prompt_tokens_details=SimpleNamespace(
+                cached_tokens=getattr(usage, "cached_content_token_count", 0) or 0
+            ),
+        )
     )
     completion = SimpleNamespace(usage=normalized)
     candidates = getattr(response, "candidates", None) or []
@@ -205,10 +206,18 @@ def _managed_parse(name, schema, variables, *, token_limit=None):
 
     prompt = registry().get(name)
     model = _model_for_prompt(prompt)
-    cap = min(5000, token_limit or int(prompt.config["max_completion_tokens"]))
-    return execute_model_call(prompt, schema, variables, model=model,
+    cap = min(
+        16_000 if name == "itinerary_planner" else 5000,
+        token_limit or int(prompt.config["max_completion_tokens"]),
+    )
+    return execute_model_call(
+        prompt,
+        schema,
+        variables,
+        model=model,
         params={"max_completion_tokens": cap, "provider": settings.llm_provider},
-        call=lambda: _provider_parse(name, schema, variables, token_limit=token_limit))
+        call=lambda: _provider_parse(name, schema, variables, token_limit=token_limit),
+    )
 
 
 def _provider_parse(name, schema, variables, *, token_limit=None):
@@ -217,16 +226,23 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
     if prompt.config["response_schema"] != schema.__name__:
         raise ValueError("Prompt and Python response schema mismatch")
     model = _model_for_prompt(prompt)
-    cap = min(5000, token_limit or int(prompt.config["max_completion_tokens"]))
+    cap = min(
+        16_000 if name == "itinerary_planner" else 5000,
+        token_limit or int(prompt.config["max_completion_tokens"]),
+    )
     metadata = {
         "provider": settings.llm_provider,
-        "prompt": prompt.reference(), "max_completion_tokens": cap,
+        "prompt": prompt.reference(),
+        "max_completion_tokens": cap,
     }
     if prompt.fallback_reason:
         emit(name, "fallback", kind="prompt", detail=prompt.fallback_reason)
     started = perf_counter()
     with observation(
-        name, "generation", model=model, metadata=metadata,
+        name,
+        "generation",
+        model=model,
+        metadata=metadata,
         prompt=prompt.remote,
         input=messages if settings.telemetry_capture_content else {"captured": False},
     ) as span:
@@ -236,12 +252,16 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
             else:
                 _record_live_call()
                 response = _client().chat.completions.parse(
-                    model=model, messages=messages, response_format=schema,
+                    model=model,
+                    messages=messages,
+                    response_format=schema,
                     max_completion_tokens=cap,
                 )
         except Exception as exc:
             record = record_usage(
-                getattr(exc, "completion", None), model=model, prompt=prompt,
+                getattr(exc, "completion", None),
+                model=model,
+                prompt=prompt,
                 error=type(exc).__name__,
             )
             _update_generation(span, record)
@@ -262,11 +282,13 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
 def _update_generation(span, record):
     if not record["usage_available"]:
         return
-    update = {"usage_details": {
-        "input": record["input_tokens"] - record["cached_input_tokens"],
-        "cached_input": record["cached_input_tokens"],
-        "output": record["output_tokens"],
-    }}
+    update = {
+        "usage_details": {
+            "input": record["input_tokens"] - record["cached_input_tokens"],
+            "cached_input": record["cached_input_tokens"],
+            "output": record["output_tokens"],
+        }
+    }
     if record["cost_usd"] is not None:
         update["cost_details"] = {"total": record["cost_usd"]}
     update_span(span, **update)
@@ -392,9 +414,7 @@ def heuristic_trip_patch(
     hotel_preferences = None
     if nightly_match:
         hotel_preferences = {
-            "max_nightly_price": round(
-                float(nightly_match.group(1).replace(",", ".")) * 1_000_000
-            )
+            "max_nightly_price": round(float(nightly_match.group(1).replace(",", ".")) * 1_000_000)
         }
 
     pace = None
@@ -432,7 +452,8 @@ def parse_trip_request(text: str, current: TripRequest | None = None) -> TripReq
     today = date.today().isoformat()
     current_json = current.model_dump_json() if current else "{}"
     parsed = _managed_parse(
-        "trip_intake", TripRequestPatch,
+        "trip_intake",
+        TripRequestPatch,
         {"today": today, "current_request": current_json, "user_message": text},
     )
     return parsed or heuristic_trip_patch(text, current)
@@ -443,89 +464,9 @@ def _fallback_narrative(
     places: list[PlaceOption] | None = None,
     revision_instruction: str = "",
 ) -> PlanNarrative:
-    assert request.departure_date and request.duration_days and request.destination
-    interests = request.interests or ["điểm nổi bật", "ẩm thực địa phương"]
-    days = []
-    place_options = places or []
+    from app.services.itinerary_content import detailed_fallback
 
-    def activity_place(index: int) -> dict:
-        if not place_options:
-            return {}
-        place = place_options[index % len(place_options)]
-        return {
-            "place_name": place.name,
-            "address": place.address,
-            "rating": place.rating,
-            "review_count": place.review_count,
-            "maps_url": place.source_url,
-            "place_source": place.source,
-        }
-    for index in range(request.duration_days):
-        current_date = request.departure_date + timedelta(days=index)
-        if index == 0:
-            activities = [
-                ItineraryActivity(
-                    time_of_day="afternoon",
-                    title="Nhận phòng và làm quen khu vực",
-                    description=f"Di chuyển nhẹ quanh khu lưu trú tại {request.destination}.",
-                ),
-                ItineraryActivity(
-                    time_of_day="evening",
-                    title=(place_options[0].name if place_options else "Ẩm thực địa phương"),
-                    description="Dùng bữa tại địa điểm cụ thể; kiểm tra giờ mở cửa trước khi đi.",
-                    estimated_cost_per_person=180_000,
-                    needs_verification=True,
-                    **activity_place(0),
-                ),
-            ]
-        elif index == request.duration_days - 1:
-            activities = [
-                ItineraryActivity(
-                    time_of_day="morning",
-                    title="Buổi sáng tự do",
-                    description="Mua quà hoặc thư giãn trước giờ trả phòng.",
-                )
-            ]
-        else:
-            interest = interests[(index - 1) % len(interests)]
-            activities = [
-                ItineraryActivity(
-                    time_of_day="morning",
-                    title=(
-                        place_options[index % len(place_options)].name
-                        if place_options
-                        else f"Khám phá {interest}"
-                    ),
-                    description=(
-                        f"Trải nghiệm {interest} tại một địa điểm cụ thể "
-                        f"ở {request.destination}."
-                    ),
-                    estimated_cost_per_person=150_000,
-                    needs_verification=True,
-                    **activity_place(index),
-                ),
-                ItineraryActivity(
-                    time_of_day="afternoon",
-                    title="Khám phá khu trung tâm",
-                    description="Đi bộ, nghỉ ngơi và linh hoạt theo thời tiết thực tế.",
-                ),
-            ]
-        days.append(
-            ItineraryDay(
-                day=index + 1,
-                date=current_date,
-                title=f"Ngày {index + 1}: {request.destination}",
-                activities=activities,
-            )
-        )
-    rationale = "Ưu tiên lịch trình cân bằng, ngân sách rõ ràng và thời gian nghỉ hợp lý."
-    if revision_instruction:
-        rationale += f" Đã áp dụng yêu cầu sửa: {revision_instruction}"
-    return PlanNarrative(
-        itinerary=days,
-        rationale=rationale,
-        warnings=["Lịch trình offline dùng kiến thức chung; hãy xác minh thông tin realtime."],
-    )
+    return detailed_fallback(request, places, revision_instruction)
 
 
 def draft_narrative(
@@ -563,10 +504,10 @@ def draft_narrative(
                 "rating",
                 "review_count",
                 "source",
-                "source_url",
+                "suggested_dish",
             },
         )
-        for place in (places or [])[:6]
+        for place in (places or [])
     ]
     current = (
         current_plan.model_dump(
@@ -577,12 +518,15 @@ def draft_narrative(
         else None
     )
     token_limit = min(
-        5_000,
-        max(settings.llm_max_completion_tokens, 1_200 + (request.duration_days or 1) * 450),
+        16_000,
+        # Vietnamese text plus structured place fields can exhaust 3,200 tokens
+        # even for three days. Scale the allowance within the existing hard cap.
+        max(settings.llm_max_completion_tokens, 1_800 + (request.duration_days or 1) * 2_200),
     )
     try:
         parsed = _managed_parse(
-            "itinerary_planner", PlanNarrative,
+            "itinerary_planner",
+            PlanNarrative,
             {
                 "trip_request": json.dumps(request_evidence, ensure_ascii=False),
                 "flight": json.dumps(flight_evidence, ensure_ascii=False),
@@ -601,9 +545,17 @@ def draft_narrative(
             "Model trả lời vượt giới hạn độ dài; Planner đã dùng lịch trình fallback an toàn."
         )
         return fallback
-    return parsed or _fallback_narrative(
-        request, places, revision_instruction
-    )
+    except LLMProviderError as exc:
+        if getattr(exc.__cause__, "code", None) != 503:
+            raise
+        emit("planner_agent", "fallback", detail="Gemini unavailable (503)")
+        fallback = _fallback_narrative(request, places, revision_instruction)
+        fallback.warnings.append(
+            "Gemini tạm thời không sẵn sàng (503); đang hiển thị lịch trình dự phòng, "
+            "không phải lịch trình do model tạo."
+        )
+        return fallback
+    return parsed or _fallback_narrative(request, places, revision_instruction)
 
 
 def heuristic_revision(text: str) -> RevisionIntent:
@@ -635,7 +587,8 @@ def parse_revision(text: str, current: TripRequest) -> RevisionIntent:
     if _use_offline_fallback():
         return heuristic_revision(text)
     parsed = _managed_parse(
-        "revision_router", RevisionIntent,
+        "revision_router",
+        RevisionIntent,
         {"current_request": current.model_dump_json(), "user_message": text},
     )
     return parsed or heuristic_revision(text)

@@ -12,6 +12,10 @@ services:
         sync: false
       - key: GEMINI_API_KEYS
         sync: false
+      - key: SERPAPI_API_KEY
+        sync: false
+      - key: RAPIDAPI_KEY
+        sync: false
       - key: CORS_ORIGINS
         sync: false
       - key: DATABASE_REQUIRED
@@ -29,7 +33,7 @@ services:
       - key: USE_MOCK_LLM
         value: "false"
       - key: USE_MOCK_TRAVEL_DATA
-        value: "true"
+        value: "false"
       - key: LANGFUSE_ENABLED
         value: "false"
       - key: PROMPT_BACKEND
@@ -47,10 +51,7 @@ services:
     staticPublishPath: frontend/dist
     envVars:
       - key: VITE_API_BASE_URL
-        fromService:
-          type: web
-          name: agentic-travel-api
-          envVarKey: RENDER_EXTERNAL_URL
+        sync: false
     routes:
       - type: rewrite
         source: /*

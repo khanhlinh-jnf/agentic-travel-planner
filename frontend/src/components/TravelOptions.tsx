@@ -13,6 +13,7 @@ import { money, shortDate } from '../lib/content'
 import { request, safeUrl } from '../lib/api'
 import { hotelNights } from '../lib/budget'
 import { Alert, Button, ExternalLink, Source } from './ui'
+import { ProviderPhoto } from './ProviderPhoto'
 
 export function TravelOptions({
   plan,
@@ -22,6 +23,7 @@ export function TravelOptions({
   onFlightChange,
   onHotelChange,
   readonly,
+  travelers,
 }: {
   plan: Plan
   threadId: string
@@ -30,6 +32,7 @@ export function TravelOptions({
   onFlightChange: (id: string) => void
   onHotelChange: (index: number, id: string) => void
   readonly: boolean
+  travelers?: number | null
 }) {
   const [lookupBusy, setLookupBusy] = useState('')
   const [error, setError] = useState('')
@@ -94,6 +97,12 @@ export function TravelOptions({
               <span className="flight-route">
                 <strong>{flight.departure_time?.slice(0, 5) || 'Chưa có giờ'}</strong>
                 <span className="flight-path">
+                  {flight.duration_minutes != null && (
+                    <span className="flight-duration">
+                      {Math.floor(flight.duration_minutes / 60)} giờ{' '}
+                      {flight.duration_minutes % 60 ? `${flight.duration_minutes % 60} phút` : ''}
+                    </span>
+                  )}
                   <span>
                     {flight.stops === 0
                       ? 'Bay thẳng'
@@ -108,11 +117,31 @@ export function TravelOptions({
                 <strong>{flight.arrival_time?.slice(0, 5) || 'Chưa có giờ'}</strong>
               </span>
               <span className="flight-cities">
-                <span>{flight.origin}</span>
-                <span>{flight.destination}</span>
+                <span>
+                  {flight.outbound_leg?.segments[0]?.origin_airport && (
+                    <span className="flight-airport">
+                      {flight.outbound_leg.segments[0].origin_airport}
+                    </span>
+                  )}
+                  {flight.origin}
+                </span>
+                <span>
+                  {flight.outbound_leg?.segments.at(-1)?.destination_airport && (
+                    <span className="flight-airport">
+                      {flight.outbound_leg.segments.at(-1)!.destination_airport}
+                    </span>
+                  )}
+                  {flight.destination}
+                </span>
               </span>
               <span className="flight-price">
-                <strong>{money(flight.total_price)}</strong>
+                <span className="flight-total">
+                  <span>
+                    {flight.price_scope === 'round_trip' ? 'Tổng khứ hồi' : 'Tổng tiền vé'}
+                    {travelers ? ` · ${travelers} người` : ''}
+                  </span>
+                  <strong>{money(flight.total_price)}</strong>
+                </span>
                 <small>{money(flight.price_per_person)}/người</small>
               </span>
             </span>
@@ -295,16 +324,7 @@ function FlightDetail({ flight }: { flight: Flight }) {
 function HotelDetail({ hotel }: { hotel: Hotel }) {
   return (
     <div className="hotel-preview">
-      {safeUrl(hotel.image_url) && (
-        <img
-          src={safeUrl(hotel.image_url)}
-          alt={`Ảnh ${hotel.name} từ nhà cung cấp`}
-          loading="lazy"
-          onError={(event) => {
-            event.currentTarget.hidden = true
-          }}
-        />
-      )}
+      <ProviderPhoto src={hotel.image_url} alt={`Ảnh ${hotel.name} từ nhà cung cấp`} />
       <div>
         <Source source={hotel.source} />
         <h4>{hotel.name}</h4>

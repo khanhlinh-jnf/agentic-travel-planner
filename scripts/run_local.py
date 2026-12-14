@@ -129,6 +129,8 @@ def main() -> int:
             LLM_MODEL=model if model.startswith("gemini-") else "gemini-3.5-flash-lite",
             USE_MOCK_LLM="false",
         )
+    if args.demo:
+        environment.update(DATABASE_URL="", DATABASE_REQUIRED="false", PUBLIC_DEMO="false")
     processes: list[subprocess.Popen] = []
     try:
         print("Starting FastAPI and React...", flush=True)

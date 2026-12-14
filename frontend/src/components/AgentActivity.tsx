@@ -1,5 +1,16 @@
-import { Check, ChevronDown, Circle, CircleAlert, Clock3, LoaderCircle } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  Circle,
+  CircleAlert,
+  Clock3,
+  LoaderCircle,
+  PlugZap,
+  TriangleAlert,
+} from 'lucide-react'
 import { taskLabels } from '../lib/content'
+import { activitySteps, toolLabel } from '../lib/activity'
+import type { ToolCall } from '../lib/activity'
 import type { ProgressEvent, Run } from '../lib/types'
 import { ExternalLink } from './ui'
 import { safeUrl } from '../lib/api'
@@ -7,7 +18,54 @@ import { safeUrl } from '../lib/api'
 function runSummary(run: Run) {
   const seconds = run.elapsed_ms / 1000
   const time = seconds < 1 ? 'Dưới 1 giây' : `${seconds.toFixed(1)} giây`
-  return `${time} · ${run.llm_calls ? `${run.llm_calls} lượt gọi AI` : 'không gọi model AI'}`
+  return `${time} · ${run.llm_calls} AI · ${run.mcp_tool_calls} MCP`
+}
+
+const statusLabels: Record<string, string> = {
+  running: 'Đang thực hiện',
+  success: 'Hoàn tất',
+  fallback: 'Dùng dự phòng',
+  error: 'Có lỗi',
+  awaiting_input: 'Chờ bạn',
+  skipped: 'Giữ kết quả cũ',
+  queued: 'Đã chuyển bước',
+}
+function StatusIcon({ status }: { status: string }) {
+  if (status === 'running') return <LoaderCircle size={14} className="spin" aria-hidden="true" />
+  if (status === 'error') return <CircleAlert size={14} aria-hidden="true" />
+  if (status === 'fallback') return <TriangleAlert size={14} aria-hidden="true" />
+  if (status === 'awaiting_input') return <Clock3 size={14} aria-hidden="true" />
+  if (status === 'success') return <Check size={14} aria-hidden="true" />
+  return <Circle size={14} aria-hidden="true" />
+}
+function ToolStep({ call }: { call: ToolCall }) {
+  const { action, provider } = toolLabel(call)
+  const { event } = call
+  return (
+    <li
+      className={`mcp-task task--${event.status}`}
+      data-tool={event.actor}
+      data-status={event.status}
+    >
+      <span className="mcp-task-icon">
+        <StatusIcon status={event.status} />
+      </span>
+      <div>
+        <strong>{action}</strong>
+        <span className="mcp-task-provider">
+          <PlugZap size={11} aria-hidden="true" />
+          {provider}
+        </span>
+        <small>
+          {statusLabels[event.status] || event.status}
+          {event.duration_ms != null ? ` · ${(event.duration_ms / 1000).toFixed(1)}s` : ''}
+        </small>
+        {event.status === 'error' && (
+          <small className="mcp-error">Không hoàn tất lượt tra cứu này.</small>
+        )}
+      </div>
+    </li>
+  )
 }
 
 export function AgentActivity({
@@ -19,36 +77,46 @@ export function AgentActivity({
   busy: boolean
   latest?: Run | null
 }) {
-  const nodes = new Map<string, ProgressEvent>()
-  for (const event of events)
-    if (event.kind === 'node' && taskLabels[event.actor]) nodes.set(event.actor, event)
-  const running = [...nodes.values()].reverse().find((item) => item.status === 'running')
-  const statusLabels: Record<string, string> = {
-    running: 'Đang thực hiện',
-    success: 'Hoàn tất',
-    fallback: 'Dùng dự phòng',
-    error: 'Có lỗi',
-    awaiting_input: 'Chờ bạn',
-    skipped: 'Giữ kết quả cũ',
-  }
+  const { nodes, tools } = activitySteps(events)
+  const running = [...nodes].reverse().find((item) => item.status === 'running')
+  const runningTool = [...tools].reverse().find((call) => call.event.status === 'running')
+  const orphanTools = tools.filter((call) => !nodes.some((node) => node.actor === call.parent))
+  const failed =
+    !busy &&
+    (latest?.status === 'error' ||
+      latest?.status === 'failed' ||
+      nodes.some((node) => node.status === 'error') ||
+      events.some((event) => event.actor === 'workflow' && event.status === 'error'))
   if (!events.length && !latest) return null
   return (
     <details className="agent-activity" open={busy || undefined}>
       <summary>
         <span className={`activity-status-icon ${busy ? 'is-running' : ''}`}>
-          {busy ? <LoaderCircle size={16} className="spin" /> : <Check size={16} />}
+          {busy ? (
+            <LoaderCircle size={16} className="spin" />
+          ) : failed ? (
+            <CircleAlert size={16} />
+          ) : (
+            <Check size={16} />
+          )}
         </span>
-        <span>
+        <span role="status" aria-live="polite">
           <strong>
             {busy
-              ? running
-                ? taskLabels[running.actor]
-                : 'Đang kết nối với trợ lý'
-              : 'Hoạt động của trợ lý'}
+              ? runningTool
+                ? toolLabel(runningTool).action
+                : running
+                  ? taskLabels[running.actor]
+                  : 'Đang kết nối với trợ lý'
+              : failed
+                ? 'Trợ lý chưa hoàn tất'
+                : 'Hoạt động của trợ lý'}
           </strong>
           <small>
             {busy
-              ? 'Tiến trình thực từ các agent'
+              ? runningTool
+                ? `Đang gọi ${toolLabel(runningTool).provider}`
+                : 'Tiến trình thực từ các agent'
               : latest
                 ? runSummary(latest)
                 : 'Các bước vừa thực hiện'}
@@ -57,31 +125,37 @@ export function AgentActivity({
         <ChevronDown size={15} className="activity-chevron" aria-hidden="true" />
       </summary>
       <ol className="task-list">
-        {[...nodes.values()].map((event) => (
+        {nodes.map((event) => (
           <li key={event.actor} className={`task task--${event.status}`}>
             <span>
-              {event.status === 'running' ? (
-                <LoaderCircle size={14} className="spin" />
-              ) : event.status === 'error' ? (
-                <CircleAlert size={14} />
-              ) : event.status === 'awaiting_input' ? (
-                <Clock3 size={14} />
-              ) : event.status === 'success' || event.status === 'fallback' ? (
-                <Check size={14} />
-              ) : (
-                <Circle size={14} />
-              )}
+              <StatusIcon status={event.status} />
             </span>
-            <span>
-              {taskLabels[event.actor]}
+            <div className="task-body">
+              <span>{taskLabels[event.actor]}</span>
               <small>
                 {statusLabels[event.status] || event.status}
                 {event.duration_ms != null ? ` · ${(event.duration_ms / 1000).toFixed(1)}s` : ''}
               </small>
-            </span>
+              {tools.some((call) => call.parent === event.actor) && (
+                <ol className="mcp-task-list" aria-label={`MCP · ${taskLabels[event.actor]}`}>
+                  {tools
+                    .filter((call) => call.parent === event.actor)
+                    .map((call) => (
+                      <ToolStep key={call.id} call={call} />
+                    ))}
+                </ol>
+              )}
+            </div>
           </li>
         ))}
       </ol>
+      {orphanTools.length > 0 && (
+        <ol className="mcp-task-list" aria-label="Các lần gọi MCP khác">
+          {orphanTools.map((call) => (
+            <ToolStep key={call.id} call={call} />
+          ))}
+        </ol>
+      )}
       {latest && !busy && (
         <div className="run-metrics">
           <div>

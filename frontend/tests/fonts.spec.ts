@@ -11,7 +11,7 @@ test('Vietnamese typography uses complete bundled fonts without system glyph fal
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const failedFonts: string[] = []
   page.on('requestfailed', (request) => {
-    if (/\.woff2?(?:\?|$)/.test(request.url())) failedFonts.push(request.url())
+    if (/\.(?:woff2?|ttf)(?:\?|$)/.test(request.url())) failedFonts.push(request.url())
   })
   await page.goto('/')
   await page.evaluate(async (text) => {

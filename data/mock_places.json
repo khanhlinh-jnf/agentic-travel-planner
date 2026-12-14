@@ -40,6 +40,27 @@
     "source_url": "https://www.google.com/maps/search/?api=1&query=Cho+Han+Da+Nang"
   },
   {
+    "destination": "DAD",
+    "name": "Ngũ Hành Sơn",
+    "category": "Điểm tham quan",
+    "address": "Hòa Hải, Ngũ Hành Sơn, Đà Nẵng",
+    "source_url": "https://www.google.com/maps/search/?api=1&query=Ngu+Hanh+Son+Da+Nang"
+  },
+  {
+    "destination": "DAD",
+    "name": "Chùa Linh Ứng Bãi Bụt",
+    "category": "Chùa",
+    "address": "Bán đảo Sơn Trà, Đà Nẵng",
+    "source_url": "https://www.google.com/maps/search/?api=1&query=Chua+Linh+Ung+Bai+But+Da+Nang"
+  },
+  {
+    "destination": "DAD",
+    "name": "Cầu Rồng",
+    "category": "Cầu",
+    "address": "Sông Hàn, Đà Nẵng",
+    "source_url": "https://www.google.com/maps/search/?api=1&query=Cau+Rong+Da+Nang"
+  },
+  {
     "destination": "PQC",
     "name": "Chợ đêm Phú Quốc",
     "category": "Chợ đêm",

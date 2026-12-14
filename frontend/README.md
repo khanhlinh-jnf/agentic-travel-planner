@@ -2,6 +2,21 @@
 
 React + TypeScript + Vite client of the existing FastAPI/LangGraph/MCP application. The original `ui/streamlit_app.py` remains usable.
 
+## Illustrated guide and documentation
+
+Open `/#/guide` for the walkthrough and `/#/docs` for the architecture and revision examples.
+The guide uses screenshots of one isolated four-day trip. To refresh them, start the
+demo from the repository root and use another terminal for the capture command.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_local.py --demo --api-port 8003 --ui-port 5176
+node frontend/scripts/capture-guide.cjs
+```
+
+The capture script uses Chrome, checks the backend mode before submitting data,
+verifies the flight change and writes JPEGs to `frontend/public/guide`. Keep the dates,
+dimensions and comparison figures in `Guide.tsx` in sync with the captured trip.
+
 ## Local launch
 
 Requirements: Python 3.11+ with the repo's requirements installed and Node.js 22 LTS. Install the locked frontend dependencies:
@@ -54,13 +69,13 @@ Ctrl+C or choose alternate ports. The launcher never stops an unrelated server f
 - Accessible day tabs, individual activity/day revision requests, reorder requests, full-trip table and JSON export. Changes are only displayed after a real backend response.
 - Budget preview from actual selected prices. Approved totals come from the backend.
 - Resizable/collapsible outer panels on desktop; focused assistant/itinerary/map tabs below 1200px.
-- Saved trip snapshots and conversation history in this browser (up to 12), with backend reconciliation on reopening. After backend restart the saved snapshot remains read-only.
+- Saved trip snapshots and conversation history in this browser (up to 12), with backend reconciliation on reopening. With Postgres configured, plans and review interrupts remain editable after a backend restart; without it, snapshots become read-only.
 
 ## Map and persistence boundaries
 
 Leaflet uses OpenStreetMap tiles and Photon geocoding of actual named places. External map services require internet access, can reject requests or fail to resolve names, and are not required for the planning workflow. Unresolved/generic places receive no invented pins. Locations are approximate and should be checked against provider links. There is no route optimization or booking/payment implementation.
 
-Browser storage is local, not cloud synchronization. The existing backend checkpointer is still in-memory. Browser-generated visitor IDs prevent the React client from sharing the old `demo-user` preference record; they are not authentication.
+Browser storage provides offline snapshots. When `DATABASE_URL` is configured, Postgres also stores checkpoints, preferences, conversation and run history; the trip list reconciles with that browser's server catalog. A private browser token grants access, with only its hash stored as the server owner ID. Clearing browser data loses that token; account login and cross-device recovery are not implemented. See [Render + Neon deployment](../docs/DEPLOY_RENDER_NEON.md).
 
 ## Checks
 

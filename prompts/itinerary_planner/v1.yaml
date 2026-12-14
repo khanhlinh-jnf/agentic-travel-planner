@@ -18,7 +18,7 @@ messages:
       {{trip_request}}
       Selected flight schedule: {{flight}}
       Selected hotel: {{hotel}}
-      Place candidates from Google Maps or mock fallback: {{places}}
+      Place candidates from Google Maps, saved guide entries or simulated data: {{places}}
       Existing plan for selective revision: {{current_plan}}
       Revision instruction: {{revision_instruction}}
 
@@ -30,7 +30,25 @@ messages:
       Mark time-sensitive activities needs_verification=true.
       Never attach restaurants to flights, airport transfers, check-in or check-out.
       Label those transport activities flexible. Do not repeat the same meal/place in a day.
-      Estimate conservative integer VND costs. Use at most 2 concise activities per day,
+      Estimate conservative integer VND costs. Use 5–8 meaningful activities on a full day,
       30 words per description, 50 words for rationale and 3 short warnings.
       Only fill place fields when the candidate is used.
       Return exactly {{duration_days}} itinerary days.
+
+      Include breakfast, lunch, dinner, visits, transfers and rest as separate entries.
+      Arrival/departure days must fit the supplied flight times: omit meals or visits outside
+      the actual time at destination. Do not pad a short travel day with impossible activities.
+      Keep the selected hotel fixed; refer to it consistently for check-in and returning at night.
+      Never silently switch accommodation or invent a hotel. Use only the selected hotel evidence.
+      Meal entries may name only supplied restaurant/cafe candidates, never tourist attractions.
+      Start each meal title with Ăn sáng, Ăn trưa or Ăn tối followed by the dish.
+      Choose a different named venue for each meal if possible. Set place_name exactly.
+      Use suggested_dish or a specialty evident from the venue name. Explain what to order
+      and how the stop fits the day's route. Never claim a menu, hours or price was checked.
+      Respect dietary restrictions over all suggestions. Avoid generic filler and repeated visits.
+      Source michelin is a saved editorial guide, not a live search. Leave address, maps_url,
+      rating, review_count, image_url and place_source null; the app attaches them.
+      Without a restaurant candidate, describe the meal and area as an unverified suggestion,
+      leave place_name null, and estimate the meal budget honestly. Keep estimates separate
+      from confirmed provider prices. Do not copy ratings, images or addresses onto unrelated activities.
+      Give practical sequencing, nearby areas and transfer/rest buffers; avoid vague filler.
