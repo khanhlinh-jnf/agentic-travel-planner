@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from copy import deepcopy
+from datetime import date
 from typing import Any, Literal
 
 from langgraph.checkpoint.memory import MemorySaver
@@ -41,6 +43,28 @@ def _metrics(state: TravelState, **increments: int) -> WorkflowMetrics:
     for field, amount in increments.items():
         setattr(current, field, getattr(current, field) + amount)
     return current
+
+
+def _mentions_date(text: str, value: date) -> bool:
+    """Whether the user wrote this calendar day (ISO, d/m[/y], d-m, "ngày d tháng m")."""
+    lowered = text.lower()
+    if value.isoformat() in lowered:
+        return True
+    day, month = value.day, value.month
+    day_month = rf"(?<!\d)0?{day}\s*[/.-]\s*0?{month}(?!\d)"
+    spelled = rf"ngày\s+0?{day}\s+tháng\s+0?{month}(?!\d)"
+    return bool(re.search(day_month, lowered) or re.search(spelled, lowered))
+
+
+def _drop_derived_return_date(patch: TripRequestPatch, text: str) -> TripRequestPatch:
+    """Keep a stated duration when the model computed a return date the user never wrote.
+
+    Models sometimes add the day count to the departure date (15 + 4 = 19), which would
+    silently turn "4 ngày 3 đêm" into a five-day trip because explicit dates win.
+    """
+    if patch.return_date and patch.duration_days and not _mentions_date(text, patch.return_date):
+        return patch.model_copy(update={"return_date": None})
+    return patch
 
 
 def _merge_request_patch(current: TripRequest | None, patch: TripRequestPatch) -> TripRequest:
@@ -105,6 +129,7 @@ async def parse_request_node(state: TravelState) -> dict[str, Any]:
     text = state.get("clarification_response") or state.get("raw_request", "")
     before = live_call_count()
     patch = await asyncio.to_thread(parse_trip_request, text, state.get("trip_request"))
+    patch = _drop_derived_return_date(patch, text)
     trip_request = _merge_request_patch(state.get("trip_request"), patch)
     trip_request = apply_preferences(trip_request, state["user_preferences"])
     return {
@@ -119,7 +144,9 @@ async def parse_request_node(state: TravelState) -> dict[str, Any]:
 async def validate_request_node(state: TravelState) -> dict[str, Any]:
     missing, errors = validate_request(state["trip_request"])
     if state.get("date_is_ambiguous"):
-        errors.append("Ngày chưa có năm; vui lòng nhập ngày đầy đủ theo YYYY-MM-DD.")
+        errors.append(
+            "Ngày chưa có năm; hãy ghi đủ ngày/tháng/năm, ví dụ 15/12/2026 (hoặc YYYY-MM-DD)."
+        )
     needs_input = bool(missing or errors)
     return {
         "missing_fields": missing,

@@ -165,6 +165,8 @@ export interface TripResponse {
     trip_plan?: Plan
     errors: string[]
     warnings: string[]
+    missing_fields?: string[]
+    validation_errors?: string[]
     metrics?: Record<string, number>
   }
   observability: { runs: Run[]; latest: Run | null }

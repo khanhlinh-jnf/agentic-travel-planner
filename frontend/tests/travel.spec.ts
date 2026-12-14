@@ -74,7 +74,7 @@ test('real API workflow streams, revises selectively, looks up options, approves
   const resize = page.getByRole('separator', { name: 'Chiều rộng khung trợ lý' })
   await resize.focus()
   await page.keyboard.press('ArrowRight')
-  await expect(resize).toHaveAttribute('aria-valuenow', '320')
+  await expect(resize).toHaveAttribute('aria-valuenow', '380')
   await page.getByRole('button', { name: 'Thu gọn trợ lý' }).click()
   await page.getByRole('button', { name: 'Mở trợ lý' }).click()
   await page.getByRole('tab', { name: 'Di chuyển & ở' }).click()

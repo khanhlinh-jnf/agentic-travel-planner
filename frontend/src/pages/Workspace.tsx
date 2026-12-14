@@ -23,6 +23,7 @@ import { Assistant } from '../components/Assistant'
 import { Itinerary } from '../components/Itinerary'
 import { TravelOptions } from '../components/TravelOptions'
 import { BudgetView } from '../components/BudgetView'
+import { missingLabels } from '../components/Clarification'
 import { Alert, Button, Dialog, EmptyState, IconButton } from '../components/ui'
 
 const TripMap = lazy(() =>
@@ -40,7 +41,7 @@ export function Workspace({ planner }: { planner: Planner }) {
   const [mobileTab, setMobileTab] = useState<MobileTab>('itinerary')
   const [assistantVisible, setAssistantVisible] = useState(true)
   const [mapVisible, setMapVisible] = useState(true)
-  const [assistantWidth, setAssistantWidth] = useState(300)
+  const [assistantWidth, setAssistantWidth] = useState(360)
   const [mapWidth, setMapWidth] = useState(340)
   const [selectedPlace, setSelectedPlace] = useState<string | null>(null)
   const [flightId, setFlightId] = useState('')
@@ -115,6 +116,8 @@ export function Workspace({ planner }: { planner: Planner }) {
     (flightId !== plan.selected_flight_id ||
       JSON.stringify(hotelIds) !== JSON.stringify(hotelNights(plan).map((night) => night.hotelId)))
   const canEdit = !busy && !stale && result?.interrupt?.kind === 'plan_review'
+  // On desktop the map joins the grid only once there are places to plot.
+  const mapDocked = mapVisible && !!plan
   const image = destinationImage(trip?.destination)
   const tabs: { id: CenterTab; label: string; icon: typeof List }[] = [
     { id: 'itinerary', label: 'Lịch trình', icon: List },
@@ -171,7 +174,8 @@ export function Workspace({ planner }: { planner: Planner }) {
         </button>
         <ChevronRight size={12} aria-hidden="true" />
         <span>{trip?.destination || 'Chuyến đi mới'}</span>
-        <span className="save-state">
+        <span className={`save-state ${busy ? 'is-busy' : ''}`}>
+          <span className="save-dot" aria-hidden="true" />
           {busy
             ? 'Đang xử lý yêu cầu'
             : stale
@@ -304,7 +308,7 @@ export function Workspace({ planner }: { planner: Planner }) {
         ))}
       </div>
       <div
-        className={`workspace-grid ${!assistantVisible ? 'without-assistant' : ''} ${!mapVisible ? 'without-map' : ''}`}
+        className={`workspace-grid ${!assistantVisible ? 'without-assistant' : ''} ${!mapDocked ? 'without-map' : ''}`}
         style={
           {
             '--assistant-width': `${assistantWidth}px`,
@@ -389,7 +393,7 @@ export function Workspace({ planner }: { planner: Planner }) {
                 </button>
               ))}
             </div>
-            {!mapVisible && (
+            {!mapVisible && plan && (
               <IconButton label="Mở bản đồ" onClick={() => setMapVisible(true)}>
                 <Map size={17} />
               </IconButton>
@@ -495,14 +499,32 @@ export function Workspace({ planner }: { planner: Planner }) {
                   <span />
                 </div>
               </div>
+            ) : result?.interrupt?.kind === 'clarification' ? (
+              <div className="empty-state clarify-empty">
+                <span className="empty-icon">
+                  <Compass size={30} />
+                </span>
+                <h2>Thêm một chút thông tin</h2>
+                <p>Trợ lý sẽ tìm chuyến bay và nơi ở ngay khi có đủ những điều sau:</p>
+                <ul aria-label="Thông tin còn thiếu">
+                  {missingLabels(result).map((label) => (
+                    <li key={label}>{label}</li>
+                  ))}
+                </ul>
+                <Button
+                  onClick={() => {
+                    setAssistantVisible(true)
+                    setMobileTab('assistant')
+                    requestAnimationFrame(() => document.getElementById('assistant-reply')?.focus())
+                  }}
+                >
+                  Trả lời trợ lý
+                </Button>
+              </div>
             ) : (
               <EmptyState
                 icon={<Compass size={30} />}
-                title={
-                  result?.interrupt?.kind === 'clarification'
-                    ? 'Thêm một chút thông tin'
-                    : 'Chưa có lịch trình'
-                }
+                title="Chưa có lịch trình"
                 action={
                   <Button
                     variant="secondary"
@@ -515,9 +537,7 @@ export function Workspace({ planner }: { planner: Planner }) {
                   </Button>
                 }
               >
-                {result?.interrupt?.kind === 'clarification'
-                  ? 'Trả lời câu hỏi của trợ lý để bắt đầu tìm chuyến bay và nơi ở.'
-                  : 'Xem thông tin từ trợ lý hoặc tạo một chuyến đi mới.'}
+                Xem thông tin từ trợ lý hoặc tạo một chuyến đi mới.
               </EmptyState>
             )}
           </div>
@@ -533,7 +553,7 @@ export function Workspace({ planner }: { planner: Planner }) {
             </div>
           )}
         </section>
-        {mapVisible && (
+        {mapDocked && (
           <div
             className="panel-resizer resizer-map"
             role="separator"
@@ -556,7 +576,7 @@ export function Workspace({ planner }: { planner: Planner }) {
         )}
         <div
           id="mobile-panel-map"
-          className={`workspace-map-slot ${mobileTab === 'map' ? 'mobile-active' : ''}`}
+          className={`workspace-map-slot ${mobileTab === 'map' ? 'mobile-active' : ''} ${plan ? '' : 'awaiting-plan'}`}
           hidden={!mapVisible}
         >
           <Suspense
