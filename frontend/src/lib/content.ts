@@ -39,6 +39,17 @@ export function futureDate(days = 30) {
 export function suggestion(destination: (typeof destinations)[number]) {
   return `Tôi muốn đi từ TP.HCM đến ${destination.name} từ ${futureDate()} đến ${futureDate(30 + destination.days - 1)}, 2 người, ngân sách ${destination.budget} triệu VND, thích ${destination.kind}.`
 }
+/** A future date written the Vietnamese way, e.g. 12/01/2027. */
+export function exampleDate(days = 30) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`
+}
+/** A complete request, so pressing Tab or Enter on the empty composer starts a full plan. */
+export function samplePrompt() {
+  const day = exampleDate()
+  return `Từ TP.HCM đi Đà Nẵng 4 ngày 3 đêm, khởi hành ${day}, 2 người, ngân sách 20 triệu, thích biển và những quán ăn địa phương.`
+}
 export function destinationImage(name?: string | null) {
   const normalized = (name || '').toLocaleLowerCase('vi')
   if (/tokyo|nhật|nrt/.test(normalized)) return '/images/tokyo.webp'

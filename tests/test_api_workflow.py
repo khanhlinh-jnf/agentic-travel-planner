@@ -145,3 +145,62 @@ def test_explicit_dates_auto_correct_conflicting_duration() -> None:
 
     assert normalized.duration_days == 4
     assert all("mâu thuẫn" not in error for error in errors)
+
+
+def test_clarification_reply_understands_common_vietnamese_formats() -> None:
+    patch = heuristic_trip_patch(
+        "khởi hành từ TP HCM, 15/12/2099 đi, đi 4 ngày 3 đêm, "
+        "ngân sách khoảng 30 triệu cho 2 người"
+    )
+
+    assert patch.origin == "TP.HCM"
+    assert patch.departure_date.isoformat() == "2099-12-15"
+    assert patch.date_is_ambiguous is False
+    assert patch.duration_days == 4
+    assert patch.travelers == 2
+    assert patch.total_budget == 30_000_000
+
+
+def test_city_aliases_map_to_one_origin_and_destination() -> None:
+    patch = heuristic_trip_patch("Đi từ Sài Gòn ra Hà Nội ngày 1-11-2099, 3 ngày")
+
+    assert patch.origin == "TP.HCM"
+    assert patch.destination == "Hà Nội"
+    assert patch.departure_date.isoformat() == "2099-11-01"
+
+
+def test_day_month_without_year_is_still_ambiguous() -> None:
+    patch = heuristic_trip_patch("đi Đà Nẵng ngày 15/12, 2 người")
+
+    assert patch.departure_date is None
+    assert patch.date_is_ambiguous is True
+
+
+def test_model_derived_return_date_does_not_override_stated_duration() -> None:
+    from app.graph import _drop_derived_return_date
+
+    text = "khởi hành từ TP HCM, 15/12/2099 đi, đi 4 ngày 3 đêm, 2 người"
+    patch = TripRequestPatch(
+        departure_date="2099-12-15", return_date="2099-12-19", duration_days=4
+    )
+
+    cleaned = _drop_derived_return_date(patch, text)
+    merged = _merge_request_patch(None, cleaned)
+
+    assert cleaned.return_date is None
+    assert merged.return_date.isoformat() == "2099-12-18"
+    assert merged.duration_days == 4
+
+
+def test_return_date_written_by_the_user_is_kept() -> None:
+    from app.graph import _drop_derived_return_date
+
+    for text in (
+        "đi 15/12/2099 về 19/12/2099, 4 ngày",
+        "từ 15-19/12/2099, 4 ngày",
+        "về ngày 2099-12-19",
+    ):
+        patch = TripRequestPatch(
+            departure_date="2099-12-15", return_date="2099-12-19", duration_days=4
+        )
+        assert _drop_derived_return_date(patch, text).return_date is not None, text

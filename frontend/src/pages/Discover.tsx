@@ -9,7 +9,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react'
-import { destinations, futureDate, suggestion } from '../lib/content'
+import { destinations, futureDate, samplePrompt, suggestion } from '../lib/content'
 import { Alert, Button, Dialog } from '../components/ui'
 import type { Capabilities } from '../lib/types'
 
@@ -33,9 +33,10 @@ export function Discover({
   const [customized, setCustomized] = useState(false)
   const [error, setError] = useState('')
   const textarea = useRef<HTMLTextAreaElement>(null)
-  function submit() {
+  const [sample] = useState(samplePrompt)
+  function submit(text = prompt) {
     if (connecting) return
-    if (prompt.trim().length < 3) {
+    if (text.trim().length < 3) {
       setError('Hãy viết điểm đến hoặc mô tả chuyến đi bạn muốn.')
       textarea.current?.focus()
       return
@@ -43,7 +44,7 @@ export function Discover({
     const extras = customized
       ? `\nThông tin bổ sung: khởi hành từ ${origin}, ngày đi ${departure}, ngày về ${returnDate}, ${travelers} người, ngân sách tổng ${budget} VND, nhịp độ ${pace}.`
       : ''
-    onStart(prompt.trim() + extras)
+    onStart(text.trim() + extras)
   }
   function fill(destination: (typeof destinations)[number]) {
     setPrompt(suggestion(destination))
@@ -82,6 +83,13 @@ export function Discover({
             Kể nơi bạn muốn đến. Cùng trợ lý AI tìm chuyến bay, chọn chỗ ở và lên lịch trình theo
             cách của bạn.
           </p>
+          <p className="hero-signature">
+            <span className="tiny-line" aria-hidden="true" />
+            <span>
+              A personal project by <strong>Khánh Linh</strong> — built for someone who would always
+              rather be somewhere new.
+            </span>
+          </p>
         </div>
         <form
           className="trip-composer"
@@ -102,12 +110,29 @@ export function Discover({
               setPrompt(event.target.value)
               setError('')
             }}
-            placeholder="Một chuyến Đà Nẵng 4 ngày, đi cùng một người bạn, thích biển và những quán ăn địa phương…"
+            placeholder={sample}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return
+              const empty = !prompt.trim()
+              if (event.key === 'Tab' && !event.shiftKey && empty) {
+                // Accept the suggestion like an autocomplete; Tab again moves focus as usual.
+                event.preventDefault()
+                setPrompt(sample)
+                setError('')
+              } else if (event.key === 'Enter' && !event.shiftKey && !event.repeat) {
+                event.preventDefault()
+                if (empty) setPrompt(sample)
+                submit(empty ? sample : prompt)
+              }
+            }}
             maxLength={3500}
             aria-invalid={!!error}
-            aria-describedby={error ? 'prompt-error' : 'prompt-hint'}
+            aria-describedby={error ? 'prompt-error' : 'prompt-shortcut prompt-hint'}
             rows={3}
           />
+          <p id="prompt-shortcut" className="composer-shortcut" hidden={!!prompt.trim()}>
+            Lười gõ? Nhấn <kbd>Tab</kbd> để dùng câu gợi ý, hoặc <kbd>Enter</kbd> để gửi luôn.
+          </p>
           {error && (
             <p id="prompt-error" className="field-error">
               {error}
@@ -227,7 +252,7 @@ export function Discover({
         </p>
       </div>
       <footer className="site-footer">
-        <span>Agentic Travel · Lên kế hoạch, cùng bạn.</span>
+        <span>Agentic Travel · Một dự án cá nhân của Khánh Linh.</span>
         <a href="/photo-credits.html" target="_blank" rel="noreferrer">
           Ảnh từ Unsplash
         </a>

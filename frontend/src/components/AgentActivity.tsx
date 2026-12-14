@@ -4,6 +4,12 @@ import type { ProgressEvent, Run } from '../lib/types'
 import { ExternalLink } from './ui'
 import { safeUrl } from '../lib/api'
 
+function runSummary(run: Run) {
+  const seconds = run.elapsed_ms / 1000
+  const time = seconds < 1 ? 'Dưới 1 giây' : `${seconds.toFixed(1)} giây`
+  return `${time} · ${run.llm_calls ? `${run.llm_calls} lượt gọi AI` : 'không gọi model AI'}`
+}
+
 export function AgentActivity({
   events,
   busy,
@@ -44,7 +50,7 @@ export function AgentActivity({
             {busy
               ? 'Tiến trình thực từ các agent'
               : latest
-                ? `${(latest.elapsed_ms / 1000).toFixed(1)} giây · ${latest.llm_calls} lượt LLM`
+                ? runSummary(latest)
                 : 'Các bước vừa thực hiện'}
           </small>
         </span>

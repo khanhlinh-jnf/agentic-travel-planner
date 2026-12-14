@@ -282,28 +282,71 @@ def _extract_budget(text: str) -> int | None:
     return None
 
 
-def _extract_city(text: str, choices: list[str]) -> str | None:
+_CITY_ALIASES = {
+    "TP.HCM": ("tp.hcm", "tp hcm", "tphcm", "tp. hcm", "hồ chí minh", "sài gòn", "saigon", "hcm"),
+    "Đà Nẵng": ("đà nẵng", "da nang", "danang"),
+    "Phú Quốc": ("phú quốc", "phu quoc"),
+    "Tokyo": ("tokyo",),
+    "Hà Nội": ("hà nội", "ha noi", "hanoi"),
+}
+
+
+def _city_mentions(text: str) -> list[str]:
+    """Canonical cities in the order they are first mentioned."""
     lowered = text.lower()
-    return next((choice for choice in choices if choice.lower() in lowered), None)
+    found: list[tuple[int, str]] = []
+    for city, aliases in _CITY_ALIASES.items():
+        positions = [
+            match.start()
+            for alias in aliases
+            for match in re.finditer(rf"(?<!\w){re.escape(alias)}(?!\w)", lowered)
+        ]
+        if positions:
+            found.append((min(positions), city))
+    return [city for _, city in sorted(found)]
+
+
+def _extract_dates(text: str) -> list[date]:
+    """ISO dates and day-first Vietnamese dates (15/12/2026, 15-12-2026), in text order."""
+    found: list[tuple[int, date]] = []
+    for match in re.finditer(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", text):
+        year, month, day = (int(part) for part in match.groups())
+        found.append((match.start(), (year, month, day)))
+    for match in re.finditer(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b", text):
+        day, month, year = (int(part) for part in match.groups())
+        found.append((match.start(), (year, month, day)))
+    for match in re.finditer(
+        r"\bngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})(?:\s+năm|,)?\s+(\d{4})\b", text, re.I
+    ):
+        day, month, year = (int(part) for part in match.groups())
+        found.append((match.start(), (year, month, day)))
+    dates = []
+    for _, (year, month, day) in sorted(found):
+        try:
+            # fromisoformat keeps builtin dates even when evals patch this module's `date`.
+            dates.append(date.fromisoformat(f"{year:04d}-{month:02d}-{day:02d}"))
+        except ValueError:
+            continue
+    return dates
 
 
 def heuristic_trip_patch(
     text: str,
     current: TripRequest | None = None,
 ) -> TripRequestPatch:
-    cities = ["TP.HCM", "Hồ Chí Minh", "Đà Nẵng", "Phú Quốc", "Tokyo", "Hà Nội"]
     # Do not treat the dot in "TP.HCM" as a sentence delimiter.
     origin_match = re.search(r"\btừ\s+([^,;]+)", text, re.I)
-    origin = _extract_city(origin_match.group(1), cities) if origin_match else None
+    origin_candidates = _city_mentions(origin_match.group(1)) if origin_match else []
+    origin = origin_candidates[0] if origin_candidates else None
 
     destination = None
-    for city in cities:
-        if city.lower() in text.lower() and (not origin or city.lower() != origin.lower()):
+    for city in _city_mentions(text):
+        if city != origin:
             destination = city
-            if city.lower() not in ("tp.hcm", "hồ chí minh"):
+            if city != "TP.HCM":
                 break
 
-    iso_dates = [date.fromisoformat(value) for value in re.findall(r"\b\d{4}-\d{2}-\d{2}\b", text)]
+    iso_dates = _extract_dates(text)
     return_date_match = re.search(
         r"(?:ngày về|ve ngay|về ngày|kết thúc|ket thuc|trả phòng|tra phong)",
         text,
@@ -374,7 +417,10 @@ def heuristic_trip_patch(
             "flight_preferences": flight_preferences,
             "hotel_preferences": hotel_preferences,
             "free_text_constraints": [text] if text.strip() else None,
-            "date_is_ambiguous": bool(re.search(r"\b\d{1,2}/\d{1,2}\b", text)),
+            # Day/month without a year, e.g. "15/12" but not "15/12/2026".
+            "date_is_ambiguous": bool(
+                re.search(r"(?<![\d/.-])\d{1,2}/\d{1,2}(?![\d/.-]*\d)", text)
+            ),
         }
     )
 

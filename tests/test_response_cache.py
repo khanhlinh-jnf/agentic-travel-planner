@@ -65,7 +65,6 @@ def test_semantic_guard_and_rebind_current_text(tmp_path):
         QUERY + " ăn chay.",
         QUERY + " một người.",
         QUERY + " 2099-10-15.",
-        "Mình muốn đi từ Đà Nẵng đến TP.HCM, thích biển, lịch chill.",
         "Mình muốn đi từ TP.HCM đến Đà Nẵng và Hà Nội, thích biển.",
     ],
 )
@@ -73,6 +72,22 @@ def test_semantic_abstains_on_untrusted_intent(text):
     variables = {"today": "2026-09-17", "current_request": "{}", "user_message": text}
     assert semantic_scope("trip_intake", variables) is None
     assert semantic_scope("revision_router", variables) is None
+
+
+def test_semantic_scope_keeps_reversed_route_direction():
+    text = "Mình muốn đi từ Đà Nẵng đến TP.HCM, thích biển, lịch chill."
+    variables = {"today": "2026-09-17", "current_request": "{}", "user_message": text}
+    scope = semantic_scope("trip_intake", variables)
+    forward = semantic_scope(
+        "trip_intake",
+        {
+            **variables,
+            "user_message": "Mình muốn đi từ TP.HCM đến Đà Nẵng, thích biển, lịch chill.",
+        },
+    )
+    assert scope["guard"]["origin"] == "Đà Nẵng"
+    assert scope["guard"]["destination"] == "TP.HCM"
+    assert forward["guard"] != scope["guard"]
 
 
 def test_singleflight_concurrent_exact_requests(tmp_path):

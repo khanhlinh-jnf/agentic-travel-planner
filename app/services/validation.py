@@ -59,7 +59,9 @@ def clarification_questions(missing: list[str], errors: list[str]) -> list[str]:
     labels = {
         "origin": "Bạn khởi hành từ thành phố nào?",
         "destination": "Bạn muốn đi đâu?",
-        "departure_date": "Ngày khởi hành cụ thể (YYYY-MM-DD) là ngày nào?",
+        "departure_date": (
+            "Bạn khởi hành ngày nào? Ghi đủ ngày/tháng/năm, ví dụ 15/12/2026 (hoặc YYYY-MM-DD)."
+        ),
         "return_date_or_duration": "Bạn về ngày nào hoặc đi trong bao nhiêu ngày?",
         "travelers": "Có bao nhiêu người đi?",
         "total_budget": "Ngân sách tổng bằng VND là bao nhiêu?",

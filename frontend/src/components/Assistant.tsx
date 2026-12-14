@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Check, Compass, MessageCircle, PanelLeftClose, Sparkles } from 'lucide-react'
 import type { Planner } from '../lib/usePlanner'
 import { AgentActivity } from './AgentActivity'
+import { ClarificationCard } from './Clarification'
+import { exampleDate } from '../lib/content'
 import { Alert, IconButton } from './ui'
 
 export function Assistant({
@@ -21,12 +23,19 @@ export function Assistant({
   const [validation, setValidation] = useState('')
   const pending = result?.interrupt?.kind
   const canReply = !busy && !stale && !!pending
+  const clarifying = pending === 'clarification' && !busy
+  const lastAssistant = messages.map((message) => message.role).lastIndexOf('assistant')
+  // Show the checklist on the assistant's latest question, or on its own if that message is absent.
+  const inlineCard = clarifying && lastAssistant >= 0 && lastAssistant === messages.length - 1
   useEffect(() => {
     if (draft) textarea.current?.focus()
   }, [draft])
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [messages.length])
+    // A new checklist should be read from its heading, not from the bottom of the chat.
+    const card = end.current?.parentElement?.querySelector('.clarify-card')
+    const target = clarifying ? card?.closest('.message') : end.current
+    target?.scrollIntoView({ block: clarifying ? 'start' : 'nearest', behavior: 'smooth' })
+  }, [messages.length, clarifying])
   function send() {
     if (!draft.trim()) {
       setValidation('Viết thông tin bổ sung hoặc điều bạn muốn thay đổi.')
@@ -68,9 +77,29 @@ export function Assistant({
               <span className="message-role">
                 {message.role === 'user' ? 'Bạn' : 'Agentic Travel'}
               </span>
-              <p>{message.text}</p>
+              {inlineCard && result && index === lastAssistant ? (
+                <>
+                  <p>{result.interrupt?.message}</p>
+                  <ClarificationCard
+                    result={result}
+                    onUseExample={canReply ? (text) => onDraftChange(text) : undefined}
+                  />
+                </>
+              ) : (
+                <p>{message.text}</p>
+              )}
             </div>
           ))}
+          {clarifying && !inlineCard && result && (
+            <div className="message message--assistant">
+              <span className="message-role">Agentic Travel</span>
+              <p>{result.interrupt?.message}</p>
+              <ClarificationCard
+                result={result}
+                onUseExample={canReply ? (text) => onDraftChange(text) : undefined}
+              />
+            </div>
+          )}
         </div>
         <AgentActivity
           events={events.length ? events : result?.observability.latest?.events || []}
@@ -111,7 +140,7 @@ export function Assistant({
           </div>
         )}
         <form
-          className="assistant-composer"
+          className={`assistant-composer${clarifying && canReply ? ' is-needed' : ''}`}
           onSubmit={(event) => {
             event.preventDefault()
             send()
@@ -136,7 +165,9 @@ export function Assistant({
                   ? 'Bản lưu chỉ đọc'
                   : result?.status === 'completed'
                     ? 'Kế hoạch đã được duyệt'
-                    : 'Bạn muốn thay đổi điều gì?'
+                    : pending === 'clarification'
+                      ? `Ví dụ: từ TP.HCM, ngày ${exampleDate()}, 2 người, ngân sách 20 triệu`
+                      : 'Bạn muốn thay đổi điều gì?'
             }
             maxLength={3500}
             rows={3}
