@@ -53,13 +53,22 @@ Confirm the API instance is **Free**, and the frontend is a **Static Site**. Sup
 | `GEMINI_API_KEYS` | All Gemini keys, comma-separated |
 | `CORS_ORIGINS` | Exact frontend origin, e.g. `https://agentic-travel-ui.onrender.com`; no trailing slash |
 
-Render chooses actual subdomains, which can differ if a name is unavailable. After creation,
-copy the static site's actual HTTPS URL into API `CORS_ORIGINS` and redeploy the API if
-necessary. Comma-separated origins can include a custom domain later.
+The static site also prompts for `VITE_API_BASE_URL`: enter the API's public HTTPS origin,
+e.g. `https://agentic-travel-api.onrender.com`. This is a public URL, not an API key.
+Blueprints cannot chain a service env reference through another referenced env variable;
+the public API URL is supplied explicitly instead.
 
-The frontend's `VITE_API_BASE_URL` references the API's `RENDER_EXTERNAL_URL`. Verify it
-matches the API's public HTTPS URL. If configuring services manually, enter that exact URL
-as a frontend build environment variable and rebuild the static site.
+During initial creation, the example origins above may be used as placeholders. Render
+chooses actual subdomains, which can differ if a name is unavailable. After creation:
+
+1. Copy the API's actual HTTPS origin into the static site's `VITE_API_BASE_URL`, then
+   **Save, rebuild, and deploy** the static site. Vite embeds this value at build time.
+2. Copy the static site's actual HTTPS origin into API `CORS_ORIGINS` and redeploy the API.
+3. Use origins without trailing slashes. CORS accepts comma-separated origins if you add a
+   custom domain later.
+
+You can also create the API as a Web Service and the frontend as a Static Site manually.
+A Blueprint automates those same resource definitions; a Render Project groups resources.
 
 Other settings are supplied by the Blueprint:
 
