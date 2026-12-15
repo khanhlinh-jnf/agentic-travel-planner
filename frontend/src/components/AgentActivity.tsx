@@ -80,6 +80,8 @@ export function AgentActivity({
   const { nodes, tools } = activitySteps(events)
   const running = [...nodes].reverse().find((item) => item.status === 'running')
   const runningTool = [...tools].reverse().find((call) => call.event.status === 'running')
+  const retry = [...events].reverse().find((event) => event.kind === 'retry')
+  const retrying = busy && retry && running && retry.seq > running.seq
   const orphanTools = tools.filter((call) => !nodes.some((node) => node.actor === call.parent))
   const failed =
     !busy &&
@@ -121,6 +123,7 @@ export function AgentActivity({
                 ? runSummary(latest)
                 : 'Các bước vừa thực hiện'}
           </small>
+          {retrying && <small>{retry.detail}</small>}
         </span>
         <ChevronDown size={15} className="activity-chevron" aria-hidden="true" />
       </summary>

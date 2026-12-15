@@ -3,6 +3,45 @@ import AxeBuilder from '@axe-core/playwright'
 import path from 'node:path'
 import fs from 'node:fs'
 
+test('Gemini start failure keeps the explanation and original request visible', async ({
+  page,
+}) => {
+  const message = 'Gemini tạm thời không sẵn sàng (503). Đã thử 3 lần.'
+  await page.route('**/api/trips/start/stream', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body: [
+        {
+          type: 'progress',
+          data: {
+            actor: 'workflow',
+            status: 'running',
+            kind: 'run',
+            thread_id: 'failed-intake',
+            seq: 0,
+          },
+        },
+        {
+          type: 'progress',
+          data: { actor: 'parse_request', status: 'error', kind: 'node', seq: 1 },
+        },
+        { type: 'error', data: { message } },
+      ]
+        .map((event) => 'data: ' + JSON.stringify(event) + '\n\n')
+        .join(''),
+    }),
+  )
+  await page.route('**/api/trips/failed-intake', (route) =>
+    route.fulfill({ status: 404, json: { detail: 'Not found' } }),
+  )
+  await page.goto('/')
+  await page.getByLabel('Bạn đang nghĩ về chuyến đi nào?').fill('Tôi muốn đi Đà Nẵng.')
+  await page.getByRole('button', { name: 'Lập kế hoạch', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText(message)
+  await expect(page.locator('.message--user')).toContainText('Tôi muốn đi Đà Nẵng.')
+  await expect(page).toHaveURL(/#\/plan$/)
+})
+
 test('cold backend keeps the homepage usable, reports connection state, and recovers', async ({
   page,
 }) => {

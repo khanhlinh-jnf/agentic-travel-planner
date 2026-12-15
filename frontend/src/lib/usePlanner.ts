@@ -122,7 +122,8 @@ export function usePlanner(connected = true) {
           ? cause.message
           : 'Kết nối chưa hoàn tất. Kiểm tra trạng thái chuyến đi trước khi gửi lại.',
       )
-      if (activeThread.current) window.location.hash = `/trip/${activeThread.current}`
+      // Keep the failed request visible. Navigating to its incomplete checkpoint
+      // would load it again and clear the error and conversation.
     } finally {
       clearTimeout(timeout)
       setBusy(false)
