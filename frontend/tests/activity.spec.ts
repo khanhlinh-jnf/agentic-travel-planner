@@ -54,3 +54,14 @@ test('standalone and in-flight MCP events stay visible without fabricating compl
   expect(steps.tools[1].event.status).toBe('running')
   expect(toolLabel(steps.tools[1]).action).toBe('Tìm địa điểm trên Google Maps')
 })
+
+test('Google Hotels calls use the hotel label even outside the planning node', () => {
+  const steps = activitySteps([
+    { ...event(1, 'serpapi.search', 'running'), engine: 'google_hotels' },
+    { ...event(2, 'serpapi.search', 'success'), engine: 'google_hotels' },
+  ])
+  expect(toolLabel(steps.tools[0])).toEqual({
+    provider: 'SerpApi MCP',
+    action: 'Tìm khách sạn trên Google Hotels',
+  })
+})

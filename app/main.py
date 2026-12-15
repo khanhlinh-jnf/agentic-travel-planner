@@ -48,7 +48,10 @@ async def lifespan(app):
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
-    description="Swarm travel planner with LangGraph, HITL, SerpApi MCP, and Booking MCP.",
+    description=(
+        "Swarm travel planner with LangGraph, HITL "
+        "and Google Flights/Hotels/Maps via SerpApi MCP."
+    ),
     lifespan=lifespan,
 )
 app.add_middleware(
@@ -89,5 +92,6 @@ async def capabilities() -> dict[str, str]:
         "llm_provider": settings.llm_provider,
         "llm_model": settings.llm_model,
         "travel_data_mode": "mock" if settings.use_mock_travel_data else "live_with_fallback",
+        "hotel_provider": "serpapi_google_hotels",
         "trip_persistence": "postgres" if database.enabled() else "memory",
     }

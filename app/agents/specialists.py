@@ -48,7 +48,7 @@ def rank_hotels(options: list[HotelOption], request: TripRequest) -> list[HotelO
             return False
         if prefs.min_stars and (option.stars or 0) < prefs.min_stars:
             return False
-        if prefs.min_rating and (option.rating or 0) < prefs.min_rating:
+        if prefs.min_rating and (option.rating or 0) * 10 / option.rating_scale < prefs.min_rating:
             return False
         if prefs.preferred_area and option.area:
             if prefs.preferred_area.lower() not in option.area.lower():
@@ -61,7 +61,7 @@ def rank_hotels(options: list[HotelOption], request: TripRequest) -> list[HotelO
         candidates,
         key=lambda option: (
             option.nightly_price,
-            -(option.rating or 0),
+            -(option.rating or 0) * 10 / option.rating_scale,
         ),
     )
 

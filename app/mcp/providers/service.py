@@ -7,8 +7,9 @@ from functools import wraps
 
 from app.config import settings
 from app.mcp import client as mcp_client
-from app.mcp.client import MCPEmptyResponseError, MCPQuotaError
-from app.mcp.providers.booking import find_hotel_by_name_live, search_hotels_live
+from app.mcp.client import MCPQuotaError
+from app.mcp.providers.booking import find_hotel_by_name_live
+from app.mcp.providers.google_hotels import get_hotel_detail_live, search_hotels_live
 from app.mcp.providers.serpapi import (
     flight_booking_options_live,
     search_flights_live,
@@ -174,7 +175,7 @@ async def search_hotels(
             adults=adults,
             max_price=max_price,
         )
-    if not _booking_live_configured():
+    if not settings.serpapi_api_key:
         fallback = await _mock_hotels(
             destination=destination,
             check_in_date=check_in_date,
@@ -182,9 +183,7 @@ async def search_hotels(
             adults=adults,
             max_price=max_price,
         )
-        fallback.warning = (
-            "Booking MCP chưa có RapidAPI key hoặc gateway URL; đang dùng hotel mock."
-        )
+        fallback.warning = "SERPAPI_API_KEY chưa cấu hình; đang dùng khách sạn mô phỏng."
         return fallback
     try:
         return await search_hotels_live(
@@ -194,20 +193,6 @@ async def search_hotels(
             adults=adults,
             max_price=max_price,
         )
-    except MCPEmptyResponseError:
-        fallback = await _mock_hotels(
-            destination=destination,
-            check_in_date=check_in_date,
-            check_out_date=check_out_date,
-            adults=adults,
-            max_price=max_price,
-        )
-        fallback.provider_call_count = 1
-        fallback.warning = (
-            "Booking MCP trả dữ liệu rỗng từ upstream; hãy kiểm tra RapidAPI subscription/quota. "
-            "Đang dùng hotel mock."
-        )
-        return fallback
     except Exception as exc:
         fallback = await _mock_hotels(
             destination=destination,
@@ -218,9 +203,10 @@ async def search_hotels(
         )
         fallback.provider_call_count = 1
         fallback.warning = (
-            f"Booking MCP: {exc.public_message} Đang dùng khách sạn mô phỏng."
+            f"Google Hotels qua SerpApi MCP: {exc.public_message} Đang dùng khách sạn mô phỏng."
             if isinstance(exc, MCPQuotaError)
-            else f"Booking MCP lỗi ({type(exc).__name__}); đang dùng hotel mock."
+            else f"Google Hotels qua SerpApi MCP lỗi ({type(exc).__name__}); "
+            "đang dùng khách sạn mô phỏng."
         )
         return fallback
 
@@ -297,6 +283,28 @@ async def get_hotel_detail(
     adults: int,
     allow_live: bool = True,
 ) -> HotelDetailResult:
+    if hotel.source == "serpapi":
+        if not allow_live:
+            return HotelDetailResult(
+                source="serpapi", hotel=hotel.model_copy(deep=True),
+                observed_at=hotel.observed_at,
+                warning=("Đã hết lượt tra cứu trực tuyến của chuyến đi; giữ thông tin "
+                         "khách sạn từ lượt tra trước, chưa xác minh giá mới."),
+            )
+        try:
+            if settings.use_mock_travel_data or not allow_live or not settings.serpapi_api_key:
+                raise RuntimeError("Live lookup is not available")
+            return await get_hotel_detail_live(
+                hotel=hotel, destination=destination, check_in_date=check_in_date,
+                check_out_date=check_out_date, adults=adults,
+            )
+        except Exception as exc:
+            return HotelDetailResult(
+                source="serpapi", hotel=hotel.model_copy(deep=True),
+                observed_at=hotel.observed_at,
+                warning=(f"Chưa tra lại được giá Google Hotels ({type(exc).__name__}); "
+                         "giữ thông tin khách sạn từ lượt tra trước, chưa xác minh giá mới."),
+            )
     if (
         settings.use_mock_travel_data
         or not allow_live

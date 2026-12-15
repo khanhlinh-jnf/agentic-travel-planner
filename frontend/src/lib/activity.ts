@@ -45,18 +45,21 @@ export function toolLabel(call: ToolCall) {
       : actor.startsWith('booking.')
         ? 'Booking MCP'
         : 'MCP'
-  const action = actor.includes('booking_options')
-    ? 'Tra nơi bán vé'
-    : actor.includes('hotel_by_name')
-      ? 'Tra chi tiết khách sạn'
-      : actor.includes('hotel')
-        ? 'Tìm khách sạn'
-        : actor.includes('places') || call.parent === 'place_agent'
-          ? simulated
-            ? 'Tìm địa điểm'
-            : 'Tìm địa điểm trên Google Maps'
-          : actor.includes('flight') || call.parent === 'flight_agent'
-            ? 'Tìm chuyến bay'
-            : 'Tra cứu dữ liệu'
+  const action =
+    call.event.engine === 'google_hotels'
+      ? 'Tìm khách sạn trên Google Hotels'
+      : actor.includes('booking_options')
+        ? 'Tra nơi bán vé'
+        : actor.includes('hotel_by_name')
+          ? 'Tra chi tiết khách sạn'
+          : actor.includes('hotel') || call.parent === 'hotel_agent'
+            ? 'Tìm khách sạn'
+            : actor.includes('places') || call.parent === 'place_agent'
+              ? simulated
+                ? 'Tìm địa điểm'
+                : 'Tìm địa điểm trên Google Maps'
+              : actor.includes('flight') || call.parent === 'flight_agent'
+                ? 'Tìm chuyến bay'
+                : 'Tra cứu dữ liệu'
   return { provider, action }
 }

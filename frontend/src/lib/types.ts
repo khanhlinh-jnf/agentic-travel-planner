@@ -48,6 +48,7 @@ export interface Hotel {
   destination: string
   area: string | null
   rating: number | null
+  rating_scale?: 5 | 10
   stars: number | null
   nightly_price: number
   total_price: number
@@ -142,6 +143,7 @@ export interface ProgressEvent {
   thread_id?: string
   agents?: string[]
   parent?: string | null
+  engine?: string
 }
 export interface Run {
   run_id: string

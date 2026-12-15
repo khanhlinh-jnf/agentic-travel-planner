@@ -72,13 +72,15 @@ export function Alert({
     </div>
   )
 }
-export function Source({ source }: { source?: string | null }) {
+export function Source({ source, kind }: { source?: string | null; kind?: 'hotel' }) {
   return (
     <span className={`source ${source === 'mock' ? 'source--demo' : ''}`}>
       {source === 'mock'
         ? 'Dữ liệu mô phỏng'
         : source === 'serpapi'
-          ? 'Google · SerpApi'
+          ? kind === 'hotel'
+            ? 'Google Hotels · SerpApi'
+            : 'Google · SerpApi'
           : source === 'booking'
             ? 'Booking MCP'
             : source === 'michelin'

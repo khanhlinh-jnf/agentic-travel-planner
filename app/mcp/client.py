@@ -160,7 +160,7 @@ async def call_provider_tool(provider: ProviderName, name: str, arguments: dict)
     attempts = 1 if provider == "mock" else 2
     for attempt in range(attempts):
         try:
-            with tool_span(provider, name):
+            with tool_span(provider, name, engine=arguments.get("params", {}).get("engine")):
                 if provider == "mock":
                     return await invoke()
                 return await asyncio.wait_for(invoke(), timeout=20)

@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     use_mock_travel_data: bool = Field(default=False, alias="USE_MOCK_TRAVEL_DATA")
     mock_travel_data_dir: str = Field(default="", alias="MOCK_TRAVEL_DATA_DIR")
     travel_search_max_results: int = Field(default=5, alias="TRAVEL_SEARCH_MAX_RESULTS")
+    hotel_search_cache_ttl: int = Field(default=300, ge=0, le=3600, alias="HOTEL_SEARCH_CACHE_TTL")
     serpapi_api_key: str = Field(default="", alias="SERPAPI_API_KEY")
     serpapi_mcp_url: str = Field(default="https://mcp.serpapi.com/mcp", alias="SERPAPI_MCP_URL")
     booking_mcp_url: str = Field(
