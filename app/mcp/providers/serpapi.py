@@ -525,11 +525,14 @@ def normalize_places(payload: Any) -> list[PlaceOption]:
             rating = None
         if rating is not None and not 0 <= rating <= 5:
             rating = None
+        category = raw.get("type")
+        if isinstance(category, list):
+            category = ", ".join(str(value) for value in category)
         results.append(
             PlaceOption(
                 id=f"SP{len(results) + 1}",
                 name=name,
-                category=raw.get("type"),
+                category=category,
                 address=address,
                 rating=rating,
                 review_count=_integer(raw.get("reviews")),
@@ -563,10 +566,40 @@ async def search_places_live(*, destination: str) -> PlaceSearchResult:
         },
     )
     results = normalize_places(payload)
-    if not results:
-        raise InsufficientSerpApiEvidence("SerpApi Google Maps returned no usable place")
-    warning = None
+    calls = 1
+    area_result = results and all(
+        place.name.casefold() == destination.strip().casefold()
+        and re.search(
+            r"đảo|island|city|tỉnh|province|country|thành phố", place.category or "", re.I
+        )
+        for place in results
+    )
+    if not results or area_result:
+        params = {
+            "engine": "google_maps",
+            "type": "search",
+            "q": f"tourist attractions in {destination}",
+            "hl": "vi",
+            "gl": "vn",
+        }
+        detail = payload.get("place_results") if isinstance(payload, dict) else None
+        coordinates = detail.get("gps_coordinates") if isinstance(detail, dict) else None
+        coordinates = coordinates if isinstance(coordinates, dict) else {}
+        lat, lon = coordinates.get("latitude"), coordinates.get("longitude")
+        if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
+            params["ll"] = f"@{lat},{lon},11z"
+        payload = await mcp_client.call_provider_tool(
+            "serpapi", "search", {"params": params, "mode": "complete"}
+        )
+        calls += 1
+        results = normalize_places(payload)
+        results = [p for p in results if p.name.casefold() != destination.strip().casefold()]
+    warning = (
+        None if results else
+        "Google Maps chưa trả về điểm tham quan; đang giữ các nhà hàng tìm được."
+    )
     try:
+        calls += 1
         meals = normalize_places(
             await mcp_client.call_provider_tool(
                 "serpapi",
@@ -594,11 +627,13 @@ async def search_places_live(*, destination: str) -> PlaceSearchResult:
         warning = (
             "Chưa tra được nhà hàng qua Google Maps. Kiểm tra giờ mở cửa và thực đơn trước khi đi."
         )
+    if not results:
+        raise InsufficientSerpApiEvidence("SerpApi Google Maps returned no usable place")
     results = [
         item.model_copy(update={"id": f"SP{index + 1}"}) for index, item in enumerate(results)
     ]
     return PlaceSearchResult(
-        source="serpapi", results=results, warning=warning, provider_call_count=2
+        source="serpapi", results=results, warning=warning, provider_call_count=calls
     )
 
 

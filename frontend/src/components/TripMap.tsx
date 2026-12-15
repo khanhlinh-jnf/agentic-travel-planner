@@ -114,6 +114,7 @@ export function TripMap({
   const [tileError, setTileError] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [visible, setVisible] = useState(true)
+  const [mapSize, setMapSize] = useState('')
   const retry = useRef(0)
   const [attempt, setAttempt] = useState(0)
   const names =
@@ -143,7 +144,12 @@ export function TripMap({
     tiles.on('tileerror', () => setTileError(true))
     map.current = instance
     layer.current = L.layerGroup().addTo(instance)
-    const observer = new ResizeObserver(() => instance.invalidateSize())
+    const observer = new ResizeObserver(() => {
+      instance.invalidateSize()
+      const width = container.current?.clientWidth || 0
+      const height = container.current?.clientHeight || 0
+      setMapSize(width && height ? `${width}x${height}` : '')
+    })
     observer.observe(container.current)
     return () => {
       observer.disconnect()
@@ -195,7 +201,7 @@ export function TripMap({
   }, [destination, plan?.places, attempt])
 
   useEffect(() => {
-    if (!map.current || !layer.current) return
+    if (!map.current || !layer.current || !mapSize) return
     layer.current.clearLayers()
     visiblePlaces.forEach((place, index) => {
       const icon = L.divIcon({
@@ -226,7 +232,7 @@ export function TripMap({
         duration: 0.5,
       })
     // The parent callback is stable; marker state is rebuilt only when the view changes.
-  }, [locations, day, selected, onSelect])
+  }, [locations, day, selected, onSelect, mapSize])
 
   useEffect(() => {
     map.current?.invalidateSize()

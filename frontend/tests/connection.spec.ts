@@ -32,7 +32,16 @@ test('Gemini start failure keeps the explanation and original request visible', 
     }),
   )
   await page.route('**/api/trips/failed-intake', (route) =>
-    route.fulfill({ status: 404, json: { detail: 'Not found' } }),
+    route.fulfill({
+      json: {
+        thread_id: 'failed-intake',
+        status: 'running',
+        phase: 'initial',
+        interrupt: null,
+        state: { raw_request: 'Tôi muốn đi Đà Nẵng.', errors: [], warnings: [] },
+        observability: { runs: [], latest: { status: 'error', events: [] } },
+      },
+    }),
   )
   await page.goto('/')
   await page.getByLabel('Bạn đang nghĩ về chuyến đi nào?').fill('Tôi muốn đi Đà Nẵng.')
@@ -40,6 +49,56 @@ test('Gemini start failure keeps the explanation and original request visible', 
   await expect(page.getByRole('alert')).toContainText(message)
   await expect(page.locator('.message--user')).toContainText('Tôi muốn đi Đà Nẵng.')
   await expect(page).toHaveURL(/#\/plan$/)
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 })
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThanOrEqual(1)
+    await page.screenshot({
+      path: path.resolve('../.cache/ui-review', 'retry-request-' + width + '.png'),
+      animations: 'disabled',
+    })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('button', { name: 'Kiểm tra trạng thái', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Thử lại yêu cầu', exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Thử lại yêu cầu', exact: true })).toBeVisible()
+  await page.route('**/api/trips/failed-intake/retry/stream', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body:
+        'data: ' +
+        JSON.stringify({
+          type: 'result',
+          data: {
+            thread_id: 'failed-intake',
+            status: 'awaiting_input',
+            phase: 'clarification',
+            interrupt: { kind: 'clarification', message: 'Bạn khởi hành từ đâu?', questions: [] },
+            state: {
+              raw_request: 'Tôi muốn đi Đà Nẵng.',
+              trip_request: { destination: 'Đà Nẵng' },
+              errors: [],
+              warnings: [],
+            },
+            observability: { runs: [], latest: null },
+          },
+        }) +
+        '\n\n',
+    }),
+  )
+  let starts = 0
+  page.on('request', (request) => {
+    if (request.url().endsWith('/start/stream')) starts++
+  })
+  const retry = page.waitForRequest('**/failed-intake/retry/stream')
+  await page.getByRole('button', { name: 'Thử lại yêu cầu', exact: true }).click()
+  expect((await retry).postDataJSON()).toEqual({})
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByLabel('Bổ sung thông tin chuyến đi')).toBeEnabled()
+  await expect(page.locator('.message--user')).toHaveCount(1)
+  expect(starts).toBe(0)
 })
 
 test('cold backend keeps the homepage usable, reports connection state, and recovers', async ({

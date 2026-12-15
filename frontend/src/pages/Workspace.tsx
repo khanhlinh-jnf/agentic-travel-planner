@@ -14,6 +14,7 @@ import {
   MessageCircle,
   PanelLeftOpen,
   Plane,
+  RefreshCw,
   Users,
   Wallet,
   X,
@@ -253,7 +254,7 @@ export function Workspace({ planner }: { planner: Planner }) {
         </span>
       </div>
       <div className="workspace-title">
-        <div>
+        <div className="workspace-trip-summary">
           <h1>
             {trip?.destination || 'Chuyến đi mới'}
             {trip?.origin && <span className="trip-origin">từ {trip.origin}</span>}
@@ -297,6 +298,11 @@ export function Workspace({ planner }: { planner: Planner }) {
           <div className="workspace-error">
             <p>{planner.error || planner.storageError}</p>
             <div>
+              {planner.canRetry && (
+                <Button disabled={busy} onClick={() => void planner.retry()}>
+                  <RefreshCw size={16} aria-hidden="true" /> Thử lại yêu cầu
+                </Button>
+              )}
               {(result || planner.events.some((event) => event.thread_id)) && (
                 <Button variant="secondary" disabled={busy} onClick={() => void planner.recover()}>
                   Kiểm tra trạng thái
