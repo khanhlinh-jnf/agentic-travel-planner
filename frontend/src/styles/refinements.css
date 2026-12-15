@@ -19,6 +19,7 @@ body::before {
     );
 }
 .site-header {
+  height: 64px;
   background: rgb(252 253 249 / 86%);
   border-color: var(--line);
   padding-inline: max(32px, calc((100vw - 1840px) / 2));
@@ -45,7 +46,20 @@ body::before {
   min-height: 40px;
 }
 .workspace-title {
-  margin-bottom: 18px;
+  margin-bottom: 14px;
+}
+.workspace-trip-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  min-width: 0;
+}
+.workspace-trip-summary .trip-facts {
+  margin-top: 0;
+}
+.workspace-trip-summary .trip-facts > span {
+  white-space: nowrap;
 }
 .workspace-title h1 {
   font-size: var(--text-title);
@@ -83,9 +97,16 @@ body::before {
 }
 .panel-heading,
 .center-panel-heading {
-  min-height: 64px;
+  min-height: 52px;
   padding-inline: 18px;
   background: var(--surface);
+}
+.panel-heading {
+  padding-block: 4px;
+}
+.workspace-error > div {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 .panel-heading h2 {
   font-size: 16px;
@@ -111,7 +132,7 @@ body::before {
   opacity: 0.8;
 }
 .center-panel-heading {
-  padding: 6px;
+  padding: 4px 6px;
 }
 .center-tabs {
   gap: 4px;
@@ -119,7 +140,8 @@ body::before {
 .center-tabs > button {
   font-size: 15px;
   font-weight: 600;
-  padding: 12px 6px;
+  min-height: 40px;
+  padding: 7px 6px;
   border-radius: 6px;
   line-height: 1.4;
 }
@@ -534,6 +556,10 @@ body::before {
 @media (max-width: 767px) {
   .site-header {
     padding-inline: 6px;
+    padding-block: 8px 4px;
+    row-gap: 4px;
+    min-height: 92px;
+    height: auto;
   }
   .workspace-page {
     width: calc(100% - 28px);
@@ -564,7 +590,7 @@ body::before {
   }
   .center-tabs > button {
     font-size: 13px;
-    padding: 11px 3px;
+    padding: 5px 3px;
     white-space: normal;
   }
   .center-tabs > button > svg {

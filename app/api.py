@@ -50,7 +50,8 @@ async def _execute_graph(thread_id, user_id, action, value):
             try:
                 result = await travel_graph.ainvoke(value, config=_config(thread_id))
                 run.status = (
-                    "awaiting_input" if result.get("__interrupt__")
+                    "awaiting_input"
+                    if result.get("__interrupt__")
                     else result.get("status", "completed")
                 )
             except asyncio.CancelledError:
@@ -105,7 +106,8 @@ def _stream(operation) -> StreamingResponse:
                 await task
 
     return StreamingResponse(
-        events(), media_type="text/event-stream",
+        events(),
+        media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
@@ -198,8 +200,14 @@ async def list_trips():
             if exc.status_code == 404:
                 continue
             raise
-        trips.append({"id": row["thread_id"], "updated": row["updated_at"].isoformat(),
-                      "result": result, "messages": result["messages"]})
+        trips.append(
+            {
+                "id": row["thread_id"],
+                "updated": row["updated_at"].isoformat(),
+                "result": result,
+                "messages": result["messages"],
+            }
+        )
     return {"trips": trips}
 
 
@@ -247,8 +255,10 @@ async def resume_trip(thread_id: str, payload: ResumeTripRequest) -> dict[str, A
         resume_value = payload.message
     try:
         result = await _execute_graph(
-            thread_id, snapshot.values.get("user_id", "demo-user"),
-            payload.action or "clarify", Command(resume=resume_value),
+            thread_id,
+            snapshot.values.get("user_id", "demo-user"),
+            payload.action or "clarify",
+            Command(resume=resume_value),
         )
     except HTTPException:
         raise
@@ -263,6 +273,36 @@ async def resume_trip(thread_id: str, payload: ResumeTripRequest) -> dict[str, A
 @router.post("/start/stream")
 async def start_trip_stream(payload: StartTripRequest):
     return _stream(lambda: start_trip(payload))
+
+
+@router.post("/{thread_id}/retry")
+async def retry_trip(thread_id: str):
+    snapshot = await _owned_snapshot(thread_id)
+    if thread_lock(thread_id).locked():
+        raise HTTPException(status_code=409, detail="Trợ lý vẫn đang xử lý chuyến đi này.")
+    # A disconnected browser may have missed an already completed result.
+    if snapshot.interrupts or snapshot.values.get("status") == "completed":
+        result = dict(snapshot.values)
+        if snapshot.interrupts:
+            result["__interrupt__"] = snapshot.interrupts
+        return await _response(thread_id, result)
+    if not snapshot.next or not any(task.error for task in snapshot.tasks):
+        raise HTTPException(
+            status_code=409, detail="Chưa có bước bị gián đoạn để thử lại. Hãy kiểm tra trạng thái."
+        )
+    result = await _execute_graph(
+        thread_id,
+        snapshot.values.get("user_id", "demo-user"),
+        "retry",
+        None,
+    )
+    await _save_turn(thread_id, result, "Thử lại yêu cầu bị gián đoạn.")
+    return await _response(thread_id, result)
+
+
+@router.post("/{thread_id}/retry/stream")
+async def retry_trip_stream(thread_id: str):
+    return _stream(lambda: retry_trip(thread_id))
 
 
 @router.post("/{thread_id}/resume/stream")
@@ -316,9 +356,7 @@ def _lookup_response(thread_id: str, result: Any) -> dict[str, Any]:
 
 
 @router.post("/{thread_id}/flight-booking-options")
-async def flight_booking_options(
-    thread_id: str, payload: OptionDetailRequest
-) -> dict[str, Any]:
+async def flight_booking_options(thread_id: str, payload: OptionDetailRequest) -> dict[str, Any]:
     snapshot = await _owned_snapshot(thread_id)
     values, request = _trip_context(snapshot)
     flights = [
@@ -336,7 +374,9 @@ async def flight_booking_options(
     if not allow_live and not settings.use_mock_travel_data:
         raise HTTPException(status_code=409, detail="Đã hết lượt tra cứu trực tuyến của chuyến đi.")
     result = await lookup_run(
-        thread_id, values.get("user_id", "demo-user"), "flight_lookup",
+        thread_id,
+        values.get("user_id", "demo-user"),
+        "flight_lookup",
         get_flight_booking_options,
         flight=flight,
         origin=request.origin,
@@ -368,7 +408,10 @@ async def hotel_details(thread_id: str, payload: OptionDetailRequest) -> dict[st
     if calls >= settings.max_external_search_calls_per_plan and not settings.use_mock_travel_data:
         raise HTTPException(status_code=409, detail="Đã hết lượt tra cứu trực tuyến của chuyến đi.")
     result = await lookup_run(
-        thread_id, values.get("user_id", "demo-user"), "hotel_lookup", get_hotel_detail,
+        thread_id,
+        values.get("user_id", "demo-user"),
+        "hotel_lookup",
+        get_hotel_detail,
         hotel=hotel,
         destination=request.destination,
         check_in_date=request.departure_date,

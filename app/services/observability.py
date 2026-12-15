@@ -330,7 +330,8 @@ def tool_span(provider: str, name: str):
         try:
             yield span
         except Exception as exc:
-            emit(actor, "error", kind="tool", detail=type(exc).__name__,
+            emit(actor, "error", kind="tool",
+                 detail=getattr(exc, "public_message", type(exc).__name__),
                  duration_ms=round((perf_counter() - started) * 1000))
             update_span(span, level="ERROR", status_message=type(exc).__name__)
             raise

@@ -320,9 +320,29 @@ test('reduced motion and keyboard navigation stay usable', async ({ page }) => {
   ).toBe('none')
 })
 
-test('mobile accessibility and real geocoded map markers synchronize with the itinerary', async ({
+test('mobile accessibility and geocoded map markers synchronize with the itinerary', async ({
   page,
 }) => {
+  // Exercise marker synchronization without depending on the public Photon demo's quota.
+  // Public geocoder availability is separate from this UI interaction test.
+  let locationIndex = 0
+  await page.route('https://photon.komoot.io/api/**', (route) => {
+    const query = new URL(route.request().url()).searchParams.get('q') || ''
+    const index = locationIndex++
+    return route.fulfill({
+      json: {
+        features: [
+          {
+            geometry: {
+              type: 'Point',
+              coordinates: [108.2 + (index % 3) * 0.02, 16.04 + index * 0.01],
+            },
+            properties: { name: query, osm_key: 'tourism' },
+          },
+        ],
+      },
+    })
+  })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 390, height: 844 })
   await startPlan(page)
@@ -331,6 +351,9 @@ test('mobile accessibility and real geocoded map markers synchronize with the it
       .violations,
   ).toEqual([])
   await page.getByRole('tab', { name: 'Bản đồ', exact: true }).click()
+  await expect(page.locator('.map-legend')).not.toContainText('Đang xác định vị trí', {
+    timeout: 45_000,
+  })
   await expect(page.locator('.map-pin').first()).toBeVisible({ timeout: 45_000 })
   await page.locator('.leaflet-marker-icon').first().click()
   await expect(page.locator('.map-selected')).toBeVisible()

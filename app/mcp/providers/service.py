@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from datetime import date
+from functools import wraps
 
 from app.config import settings
 from app.mcp import client as mcp_client
-from app.mcp.client import MCPEmptyResponseError
+from app.mcp.client import MCPEmptyResponseError, MCPQuotaError
 from app.mcp.providers.booking import find_hotel_by_name_live, search_hotels_live
 from app.mcp.providers.serpapi import (
     flight_booking_options_live,
@@ -23,8 +24,25 @@ from app.schemas import (
     HotelSearchResult,
     PlaceSearchResult,
 )
+from app.services.observability import current_run
 
 _DEFAULT_BOOKING_MCP_URL = "https://hotels.flightpowers.com/mcp"
+
+
+def _count_live_attempts(operation):
+    @wraps(operation)
+    async def wrapped(*args, **kwargs):
+        run = current_run()
+        offset = len(run.events) if run else 0
+        result = await operation(*args, **kwargs)
+        if run:
+            result.provider_call_count = sum(
+                event["kind"] == "tool" and event["status"] == "running"
+                and not event["actor"].startswith("mock.")
+                for event in run.events[offset:]
+            )
+        return result
+    return wrapped
 
 
 def _booking_live_configured() -> bool:
@@ -87,6 +105,7 @@ async def _mock_places(*, destination: str) -> PlaceSearchResult:
     return PlaceSearchResult.model_validate(payload)
 
 
+@_count_live_attempts
 async def search_flights(
     *,
     origin: str,
@@ -137,6 +156,7 @@ async def search_flights(
         return fallback
 
 
+@_count_live_attempts
 async def search_hotels(
     *,
     destination: str,
@@ -197,10 +217,15 @@ async def search_hotels(
             max_price=max_price,
         )
         fallback.provider_call_count = 1
-        fallback.warning = f"Booking MCP lỗi ({type(exc).__name__}); đang dùng hotel mock."
+        fallback.warning = (
+            f"Booking MCP: {exc.public_message} Đang dùng khách sạn mô phỏng."
+            if isinstance(exc, MCPQuotaError)
+            else f"Booking MCP lỗi ({type(exc).__name__}); đang dùng hotel mock."
+        )
         return fallback
 
 
+@_count_live_attempts
 async def search_places(
     *, destination: str, allow_live: bool = True
 ) -> PlaceSearchResult:
@@ -221,6 +246,7 @@ async def search_places(
         return fallback
 
 
+@_count_live_attempts
 async def get_flight_booking_options(
     *,
     flight: FlightOption,
@@ -261,6 +287,7 @@ async def get_flight_booking_options(
         )
 
 
+@_count_live_attempts
 async def get_hotel_detail(
     *,
     hotel: HotelOption,

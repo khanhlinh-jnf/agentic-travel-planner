@@ -18,6 +18,11 @@ export function usePlanner(connected = true) {
   const controller = useRef<AbortController | null>(null)
   const loadGeneration = useRef(0)
   const userId = useRef(browserId())
+  const lastAttempt = useRef<{
+    payload: ResumePayload | { message: string; user_id: string }
+    isStart: boolean
+  } | null>(null)
+  const [canRetry, setCanRetry] = useState(false)
 
   useEffect(() => () => controller.current?.abort(), [])
   useEffect(() => {
@@ -60,16 +65,20 @@ export function usePlanner(connected = true) {
   async function execute(
     payload: ResumePayload | { message: string; user_id: string },
     isStart: boolean,
+    retryThread?: string,
+    retrying = false,
   ) {
     if (running.current) return
     running.current = true
     ++loadGeneration.current
     setBusy(true)
     setError('')
+    setCanRetry(false)
+    lastAttempt.current = { payload: structuredClone(payload), isStart }
     setEvents([])
     setStale(false)
     const before = isStart ? null : result
-    if (isStart) {
+    if (isStart && !retrying) {
       setResult(null)
       setPrevious(null)
       activeThread.current = null
@@ -80,19 +89,23 @@ export function usePlanner(connected = true) {
       ('action' in payload && payload.action === 'approve'
         ? 'Duyệt kế hoạch với các lựa chọn hiện tại.'
         : '')
-    const nextMessages: Message[] = [...(isStart ? [] : messages), { role: 'user', text }]
+    const nextMessages: Message[] = retrying
+      ? messages
+      : [...(isStart ? [] : messages), { role: 'user', text }]
     setMessages(nextMessages)
     const abort = new AbortController()
     controller.current = abort
     const timeout = window.setTimeout(() => abort.abort(), 240_000)
     try {
       await waitForBackend(abort.signal)
-      const path = isStart
-        ? '/api/trips/start/stream'
-        : `/api/trips/${result!.thread_id}/resume/stream`
+      const path = retryThread
+        ? `/api/trips/${retryThread}/retry/stream`
+        : isStart
+          ? '/api/trips/start/stream'
+          : `/api/trips/${result!.thread_id}/resume/stream`
       const value = await streamTrip(
         path,
-        payload,
+        retryThread ? {} : payload,
         (event) => {
           if (event.thread_id) activeThread.current = event.thread_id
           setEvents((current) => [...current, event])
@@ -121,6 +134,7 @@ export function usePlanner(connected = true) {
       store(value, persistedChat)
       window.location.hash = `/trip/${value.thread_id}`
     } catch (cause) {
+      setCanRetry(true)
       setError(
         cause instanceof ApiError
           ? cause.message
@@ -143,8 +157,13 @@ export function usePlanner(connected = true) {
     try {
       const value = await request<TripResponse>(`/api/trips/${id}`)
       setResult(value)
-      setError('')
+      const failed =
+        value.observability.latest?.status === 'error' ||
+        value.observability.latest?.status === 'cancelled'
+      setError(failed ? 'Lượt trước chưa hoàn tất. Bạn có thể thử lại từ bước bị gián đoạn.' : '')
+      setCanRetry(failed)
       setStale(false)
+      if (value.interrupt || value.status === 'completed') setCanRetry(false)
       const recoveredChat = value.messages?.length ? value.messages : messages
       setMessages(recoveredChat)
       store(value, recoveredChat)
@@ -163,6 +182,8 @@ export function usePlanner(connected = true) {
       const generation = ++loadGeneration.current
       const saved = readTrips().find((trip) => trip.id === id)
       activeThread.current = id
+      lastAttempt.current = null
+      setCanRetry(false)
       setPrevious(null)
       setEvents([])
       setError('')
@@ -174,6 +195,13 @@ export function usePlanner(connected = true) {
         const value = await request<TripResponse>(`/api/trips/${id}`)
         if (generation !== loadGeneration.current) return
         setResult(value)
+        const failed =
+          value.observability.latest?.status === 'error' ||
+          value.observability.latest?.status === 'cancelled'
+        if (failed) {
+          setError('Lượt trước chưa hoàn tất. Bạn có thể thử lại từ bước bị gián đoạn.')
+          setCanRetry(true)
+        }
         if (value.messages?.length) setMessages(value.messages)
         setStale(false)
       } catch (cause) {
@@ -204,6 +232,19 @@ export function usePlanner(connected = true) {
     start: (message: string) => execute({ message, user_id: userId.current }, true),
     resume: (payload: ResumePayload) => execute(payload, false),
     recover,
+    canRetry,
+    retry: () => {
+      const attempt =
+        lastAttempt.current ||
+        (result
+          ? {
+              payload: { message: result.state.raw_request },
+              isStart: false,
+            }
+          : null)
+      if (!attempt || running.current) return
+      return execute(attempt.payload, attempt.isStart, activeThread.current || undefined, true)
+    },
     loadTrip,
     removeTrip: async (id: string) => {
       setStorageError('')

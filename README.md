@@ -38,6 +38,16 @@ flowchart LR
 
 Live and mock evidence are never silently mixed. If a provider fails or a key is missing, the UI marks the fallback source.
 
+Remote MCP attempts time out after 20 seconds. Transport failures and HTTP 500/502/503/504
+get one retry; authentication, malformed data, and monthly quota errors do not. A monthly
+quota response pauses that provider for 60 seconds in the current process. Changing its
+credentials or gateway bypasses the pause. Actual attempts and retries appear in the activity
+feed, and cooldown skips do not count as external calls. Google Maps tries an alternate query
+for empty or geographic-only results and retains real restaurants when attractions are unavailable.
+These measures cannot restore an exhausted Booking/RapidAPI quota; that requires quota renewal
+or an account/subscription change. Failed model runs can be retried from their checkpoint using
+**Thử lại yêu cầu**, without retyping the request.
+
 ## Quick start
 
 ### React interface (recommended local experience)

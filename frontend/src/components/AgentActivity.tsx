@@ -61,7 +61,11 @@ function ToolStep({ call }: { call: ToolCall }) {
           {event.duration_ms != null ? ` · ${(event.duration_ms / 1000).toFixed(1)}s` : ''}
         </small>
         {event.status === 'error' && (
-          <small className="mcp-error">Không hoàn tất lượt tra cứu này.</small>
+          <small className="mcp-error">
+            {event.detail === 'Nhà cung cấp đã hết quota tháng cho gói hiện tại.'
+              ? event.detail
+              : 'Không hoàn tất lượt tra cứu này.'}
+          </small>
         )}
       </div>
     </li>
