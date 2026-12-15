@@ -273,7 +273,7 @@ export function TravelOptions({
       </div>
       {hotelLookup?.id === selectedHotel.id && (
         <div className="lookup-result">
-          <Source source={hotelLookup.data.source} />
+          <Source source={hotelLookup.data.source} kind="hotel" />
           {hotelLookup.data.warning && <p className="muted">{hotelLookup.data.warning}</p>}
           {hotelLookup.data.hotel ? (
             <HotelDetail hotel={hotelLookup.data.hotel} />
@@ -326,12 +326,12 @@ function HotelDetail({ hotel }: { hotel: Hotel }) {
     <div className="hotel-preview">
       <ProviderPhoto src={hotel.image_url} alt={`Ảnh ${hotel.name} từ nhà cung cấp`} />
       <div>
-        <Source source={hotel.source} />
+        <Source source={hotel.source} kind="hotel" />
         <h4>{hotel.name}</h4>
         <p>{hotel.area || hotel.destination}</p>
         {hotel.rating != null && (
           <p>
-            <Star size={13} aria-hidden="true" /> {hotel.rating}/10{' '}
+            <Star size={13} aria-hidden="true" /> {hotel.rating}/{hotel.rating_scale ?? 10}{' '}
             {hotel.stars ? `· ${hotel.stars} sao` : ''}
           </p>
         )}

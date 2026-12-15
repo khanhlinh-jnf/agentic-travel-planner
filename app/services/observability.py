@@ -322,19 +322,22 @@ async def lookup_run(thread_id, user_id, action, operation, **kwargs):
 
 
 @contextmanager
-def tool_span(provider: str, name: str):
+def tool_span(provider: str, name: str, *, engine: str | None = None):
     actor = f"{provider}.{name}"
     started = perf_counter()
-    emit(actor, "running", kind="tool", parent=_actor.get())
+    metadata = {"engine": engine} if engine in {
+        "google_flights", "google_maps", "google_hotels",
+    } else {}
+    emit(actor, "running", kind="tool", parent=_actor.get(), **metadata)
     with observation(actor, "tool", metadata={"provider": provider}) as span:
         try:
             yield span
         except Exception as exc:
             emit(actor, "error", kind="tool",
                  detail=getattr(exc, "public_message", type(exc).__name__),
-                 duration_ms=round((perf_counter() - started) * 1000))
+                 duration_ms=round((perf_counter() - started) * 1000), **metadata)
             update_span(span, level="ERROR", status_message=type(exc).__name__)
             raise
         else:
             emit(actor, "success", kind="tool",
-                 duration_ms=round((perf_counter() - started) * 1000))
+                 duration_ms=round((perf_counter() - started) * 1000), **metadata)

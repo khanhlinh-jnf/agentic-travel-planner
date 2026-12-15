@@ -14,8 +14,6 @@ services:
         sync: false
       - key: SERPAPI_API_KEY
         sync: false
-      - key: RAPIDAPI_KEY
-        sync: false
       - key: CORS_ORIGINS
         sync: false
       - key: DATABASE_REQUIRED

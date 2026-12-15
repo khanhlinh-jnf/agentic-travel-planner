@@ -51,8 +51,7 @@ Confirm the API instance is **Free**, and the frontend is a **Static Site**. Sup
 | --- | --- |
 | `DATABASE_URL` | Neon connection URI with SSL |
 | `GEMINI_API_KEYS` | All Gemini keys, comma-separated |
-| `SERPAPI_API_KEY` | SerpApi MCP credential for flights and Google Maps |
-| `RAPIDAPI_KEY` | Booking MCP credential |
+| `SERPAPI_API_KEY` | SerpApi MCP credential shared by Google Flights, Google Hotels and Google Maps |
 | `CORS_ORIGINS` | Exact frontend origin, e.g. `https://agentic-travel-ui.onrender.com`; no trailing slash |
 
 The static site also prompts for `VITE_API_BASE_URL`: enter the API's public HTTPS origin,

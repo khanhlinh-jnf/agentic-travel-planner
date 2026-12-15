@@ -143,6 +143,11 @@ export function AgentActivity({
                 {statusLabels[event.status] || event.status}
                 {event.duration_ms != null ? ` · ${(event.duration_ms / 1000).toFixed(1)}s` : ''}
               </small>
+              {events
+                .filter((item) => item.kind === 'cache' && item.actor === event.actor)
+                .map((item) => (
+                  <small key={item.seq}>{item.detail}</small>
+                ))}
               {tools.some((call) => call.parent === event.actor) && (
                 <ol className="mcp-task-list" aria-label={`MCP · ${taskLabels[event.actor]}`}>
                   {tools

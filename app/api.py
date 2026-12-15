@@ -405,7 +405,8 @@ async def hotel_details(thread_id: str, payload: OptionDetailRequest) -> dict[st
     ):
         raise HTTPException(status_code=409, detail="Trip request is incomplete")
     calls = quota.total(thread_id)
-    if calls >= settings.max_external_search_calls_per_plan and not settings.use_mock_travel_data:
+    if (calls >= settings.max_external_search_calls_per_plan
+            and not settings.use_mock_travel_data and hotel.source != "serpapi"):
         raise HTTPException(status_code=409, detail="Đã hết lượt tra cứu trực tuyến của chuyến đi.")
     result = await lookup_run(
         thread_id,

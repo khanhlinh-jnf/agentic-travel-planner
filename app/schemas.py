@@ -116,6 +116,7 @@ class HotelOption(StrictModel):
     destination: str
     area: str | None = None
     rating: float | None = Field(default=None, ge=0, le=10)
+    rating_scale: Literal[5, 10] = 10
     stars: int | None = Field(default=None, ge=1, le=5)
     nightly_price: int = Field(ge=0)
     nights: int = Field(ge=1)
@@ -124,7 +125,8 @@ class HotelOption(StrictModel):
     amenities: list[str] = Field(default_factory=list)
     room_type: str | None = None
     review_count: int | None = Field(default=None, ge=0)
-    source: Literal["booking", "mock"]
+    source: Literal["booking", "serpapi", "mock"]
+    property_token: str | None = None
     source_url: str | None = None
     image_url: str | None = None
     observed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -163,7 +165,7 @@ class FlightSearchResult(StrictModel):
 
 
 class HotelSearchResult(StrictModel):
-    source: Literal["booking", "mock"]
+    source: Literal["booking", "serpapi", "mock"]
     warning: str | None = None
     results: list[HotelOption] = Field(default_factory=list)
     provider_call_count: int = Field(default=0, ge=0)
@@ -197,7 +199,7 @@ class FlightBookingOptionsResult(StrictModel):
 
 
 class HotelDetailResult(StrictModel):
-    source: Literal["booking", "mock"]
+    source: Literal["booking", "serpapi", "mock"]
     warning: str | None = None
     hotel: HotelOption | None = None
     provider_call_count: int = Field(default=0, ge=0)

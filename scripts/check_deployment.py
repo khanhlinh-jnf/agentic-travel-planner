@@ -35,6 +35,7 @@ def main():
         "llm_mode": "live",
         "trip_persistence": "postgres",
         "travel_data_mode": "live_with_fallback",
+        "hotel_provider": "serpapi_google_hotels",
     }
     if any(capabilities.get(key) != value for key, value in expected.items()):
         print("Unexpected backend modes: " + json.dumps(capabilities), file=sys.stderr)

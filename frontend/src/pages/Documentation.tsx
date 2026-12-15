@@ -15,7 +15,7 @@ const agents = [
     'Hotel Agent',
     'Lưu trú',
     'Tìm nơi ở theo ngày nhận và trả phòng, số người, khu vực, hạng sao và giá mỗi đêm. Người dùng chọn khách sạn cho từng đêm.',
-    'Booking.com qua Flightpowers Booking MCP',
+    'Google Hotels qua SerpApi MCP',
   ],
   [
     'Place Agent',
@@ -226,6 +226,13 @@ export function Documentation({
               Backend cộng vé cho cả nhóm, phòng theo đêm, ăn uống, hoạt động và di chuyển tại điểm
               đến, rồi tính 5% dự phòng. Giá hiển thị là ước tính. File Excel có trang riêng để ghi
               thực chi.
+            </dd>
+            <dt>Dữ liệu khách sạn</dt>
+            <dd>
+              Google Hotels được tra qua SerpApi MCP với giá VND. Điểm đánh giá dùng thang 5. Kết
+              quả tìm kiếm hợp lệ được lưu tối đa 5 phút để giảm lượt gọi lặp; tiến trình ghi rõ khi
+              dùng cache. Nút tra lại giá gọi đúng mã khách sạn và bỏ qua cache. Vé, khách sạn và
+              địa điểm dùng chung quota SerpApi.
             </dd>
             <dt>Bản đồ</dt>
             <dd>

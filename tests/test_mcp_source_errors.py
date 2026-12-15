@@ -65,7 +65,7 @@ async def test_geographic_result_is_researched_before_using_mock(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_booking_quota_keeps_its_reason_in_fallback_warning(monkeypatch):
+async def test_hotel_quota_keeps_its_reason_in_fallback_warning(monkeypatch):
     from datetime import date
 
     from app.mcp.client import MCPQuotaError
@@ -73,7 +73,7 @@ async def test_booking_quota_keeps_its_reason_in_fallback_warning(monkeypatch):
     from app.mcp.providers.mock import search_hotels_mock
 
     monkeypatch.setattr(service.settings, "use_mock_travel_data", False)
-    monkeypatch.setattr(service.settings, "rapidapi_key", "test-key")
+    monkeypatch.setattr(service.settings, "serpapi_api_key", "test-key")
 
     async def unavailable(**kwargs):
         raise MCPQuotaError()

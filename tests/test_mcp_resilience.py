@@ -120,7 +120,7 @@ async def test_fallback_counts_actual_remote_attempts_not_cooldown_skips(monkeyp
     from app.mcp.providers.mock import search_hotels_mock
 
     monkeypatch.setattr(service.settings, "use_mock_travel_data", False)
-    monkeypatch.setattr(service.settings, "rapidapi_key", "test-key")
+    monkeypatch.setattr(service.settings, "serpapi_api_key", "test-key")
 
     async def invoke(arguments):
         return [{"type": "text", "text": "You have exceeded the MONTHLY quota."}]
@@ -129,7 +129,7 @@ async def test_fallback_counts_actual_remote_attempts_not_cooldown_skips(monkeyp
         return search_hotels_mock(**kwargs)
 
     async def tools(provider):
-        return {"search_hotels": SimpleNamespace(ainvoke=invoke)}
+        return {"search": SimpleNamespace(ainvoke=invoke)}
 
     monkeypatch.setattr(client, "get_provider_tools", tools)
     monkeypatch.setattr(service, "_mock_hotels", fallback)

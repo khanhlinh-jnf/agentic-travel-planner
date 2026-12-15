@@ -33,7 +33,7 @@ flowchart LR
 | Need | Preferred source | Safe fallback |
 |---|---|---|
 | Flights and places | Google Flights / Google Maps via SerpApi MCP | Clearly labelled `mock` data |
-| Hotels | Booking.com via Flightpowers Booking MCP | Clearly labelled `mock` data |
+| Hotels | Google Hotels via SerpApi MCP | Clearly labelled `mock` data |
 | Request understanding and itinerary | Gemini structured output (default); OpenAI when explicitly selected | Explicit offline demo mode |
 
 Live and mock evidence are never silently mixed. If a provider fails or a key is missing, the UI marks the fallback source.
@@ -44,8 +44,13 @@ quota response pauses that provider for 60 seconds in the current process. Chang
 credentials or gateway bypasses the pause. Actual attempts and retries appear in the activity
 feed, and cooldown skips do not count as external calls. Google Maps tries an alternate query
 for empty or geographic-only results and retains real restaurants when attractions are unavailable.
-These measures cannot restore an exhausted Booking/RapidAPI quota; that requires quota renewal
-or an account/subscription change. Failed model runs can be retried from their checkpoint using
+New hotel searches no longer depend on Booking/RapidAPI. Flights, hotels and places share the
+SerpApi quota. Successful hotel searches are cached in memory for five minutes (up to 64 queries),
+keyed by the exact destination, dates, guests, price filter and provider credentials. Cache hits
+are labelled in the activity feed and retain the original observation time. Errors and mock
+results are never cached. Explicit hotel refreshes use the property's own token and bypass caches;
+if refresh fails, the previous hotel snapshot is retained with a warning. Old Booking-sourced
+trips remain readable. Failed model runs can be retried from their checkpoint using
 **Thử lại yêu cầu**, without retyping the request.
 
 ## Quick start
@@ -121,11 +126,13 @@ USE_MOCK_TRAVEL_DATA=false
 SERPAPI_API_KEY=your-serpapi-key
 SERPAPI_MCP_URL=https://mcp.serpapi.com/mcp
 
-BOOKING_MCP_URL=https://hotels.flightpowers.com/mcp
-RAPIDAPI_KEY=your-rapidapi-key
+HOTEL_SEARCH_CACHE_TTL=300
 ```
 
 Never commit `.env` or API keys. Missing travel providers fall back to labelled mock data.
+`BOOKING_MCP_URL` and `RAPIDAPI_KEY` are optional legacy settings for detail lookups on old trips;
+they are not needed for new searches. Google Hotels ratings are displayed on their original
+five-point scale, while historical Booking ratings keep their ten-point scale.
 Live Gemini requires its own key; a missing key is reported explicitly.
 
 ### 3. Start backend and frontend
@@ -193,7 +200,7 @@ Live runs record provider usage and include embedding costs; use a fresh output 
 
 ## Built with
 
-`React` · `TypeScript` · `FastAPI` · `LangGraph` · `MCP` · `Gemini` · `OpenAI (optional)` · `Streamlit` · `SerpApi` · `Booking.com connector` · `Langfuse`
+`React` · `TypeScript` · `FastAPI` · `LangGraph` · `MCP` · `Gemini` · `OpenAI (optional)` · `Streamlit` · `SerpApi (Google Flights, Hotels, Maps)` · `Langfuse`
 
 ---
 

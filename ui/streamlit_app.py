@@ -418,7 +418,7 @@ def render_hotel_preview(hotel: dict[str, Any], nights: int, version: int) -> No
         if hotel.get("area"):
             facts.append(f"📍 {hotel['area']}")
         if hotel.get("rating") is not None:
-            facts.append(f"⭐ {hotel['rating']}/10")
+            facts.append(f"⭐ {hotel['rating']}/{hotel.get('rating_scale', 10)}")
         if hotel.get("stars"):
             facts.append(f"{'★' * hotel['stars']}")
         if facts:
@@ -437,7 +437,7 @@ def render_hotel_preview(hotel: dict[str, Any], nights: int, version: int) -> No
             )
     with image_column:
         if not render_provider_image(hotel.get("image_url"), "Ảnh từ nhà cung cấp"):
-            st.info("Ảnh sẽ hiển thị khi Booking MCP trả URL ảnh.", icon="🏨")
+            st.info("Ảnh sẽ hiển thị khi nguồn khách sạn trả URL ảnh.", icon="🏨")
 
 
 def render_hotel_section(
@@ -524,7 +524,7 @@ def render_hotel_section(
                     st.caption(" · ".join(details))
                 if current.get("source_url"):
                     st.link_button(
-                        "Mở Booking.com",
+                        "Mở nguồn khách sạn",
                         current["source_url"],
                         key=f"hotel-link-{version}",
                     )
