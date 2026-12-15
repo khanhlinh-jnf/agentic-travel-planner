@@ -108,9 +108,13 @@ export function usePlanner(connected = true) {
             ? 'Kế hoạch đã được duyệt. Bạn có thể xem lại trong Chuyến đi của tôi.'
             : value.status === 'needs_human'
               ? 'Chưa thể hoàn tất kế hoạch. Hãy xem thông tin cần kiểm tra bên dưới.'
-              : before?.state.trip_plan
-                ? 'Mình đã cập nhật kế hoạch. Những ngày có thay đổi được đánh dấu trong lịch trình.'
-                : 'Kế hoạch đã sẵn sàng để bạn xem và điều chỉnh. Chọn một ngày để xem các địa điểm trên bản đồ.'
+              : value.observability.latest?.events.some(
+                    (event) => event.actor === 'planner_agent' && event.status === 'fallback',
+                  )
+                ? 'Bước tạo lịch bằng AI gặp lỗi. Mình đã dựng lịch tham khảo từ dữ liệu đã tìm được, giữ các lựa chọn vé và chỗ ở. Hãy kiểm tra cảnh báo nguồn dữ liệu, thời gian và chi phí trước khi duyệt.'
+                : before?.state.trip_plan
+                  ? 'Mình đã cập nhật kế hoạch. Những ngày có thay đổi được đánh dấu trong lịch trình.'
+                  : 'Kế hoạch đã sẵn sàng để bạn xem và điều chỉnh. Chọn một ngày để xem các địa điểm trên bản đồ.'
       const chat: Message[] = [...nextMessages, { role: 'assistant', text: assistantText }]
       const persistedChat = value.messages?.length ? value.messages : chat
       setMessages(persistedChat)

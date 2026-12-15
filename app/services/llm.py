@@ -571,13 +571,17 @@ def draft_narrative(
         )
         return fallback
     except LLMProviderError as exc:
-        if getattr(exc.__cause__, "code", None) != 503:
-            raise
-        emit("planner_agent", "fallback", detail="Gemini unavailable (503)")
+        code = getattr(exc.__cause__, "code", None) or exc.status_code
+        emit("planner_agent", "fallback", detail=f"Model unavailable ({code})")
         fallback = _fallback_narrative(request, places, revision_instruction)
+        reason = (
+            f"Gemini bị giới hạn lượt gọi/quota ({code})"
+            if code == 429
+            else f"Model chưa tạo được lịch trình ({code})"
+        )
         fallback.warnings.append(
-            "Gemini tạm thời không sẵn sàng (503); đang hiển thị lịch trình dự phòng, "
-            "không phải lịch trình do model tạo."
+            f"{reason}. Đang hiển thị lịch tham khảo từ dữ liệu đã tìm được, "
+            "không phải lịch trình do model tạo. Kiểm tra chi phí và thời gian trước khi duyệt."
         )
         return fallback
     return parsed or _fallback_narrative(request, places, revision_instruction)

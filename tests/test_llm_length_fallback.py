@@ -11,7 +11,7 @@ class SimulatedLengthError(Exception):
     pass
 
 
-@pytest.mark.parametrize("failure", ["length", "unavailable"])
+@pytest.mark.parametrize("failure", ["length", "unavailable", "quota", "invalid_output"])
 def test_narrative_length_limit_falls_back_without_failing_workflow(monkeypatch, failure) -> None:
     request = TripRequest(
         origin="TP.HCM",
@@ -53,12 +53,12 @@ def test_narrative_length_limit_falls_back_without_failing_workflow(monkeypatch,
 
     def raise_length_error(**kwargs):
         del kwargs
-        if failure == "unavailable":
+        if failure in {"unavailable", "quota", "invalid_output"}:
             from app.services.llm_errors import LLMProviderError
 
             cause = RuntimeError("Service unavailable")
-            cause.code = 503
-            raise LLMProviderError("Provider unavailable") from cause
+            cause.code = {"unavailable": 503, "quota": 429, "invalid_output": 502}[failure]
+            raise LLMProviderError("Provider unavailable", status_code=cause.code) from cause
         raise SimulatedLengthError
 
     fake_client = SimpleNamespace(
@@ -74,7 +74,12 @@ def test_narrative_length_limit_falls_back_without_failing_workflow(monkeypatch,
 
     assert len(narrative.itinerary) == 4
     assert any(
-        ("vượt giới hạn độ dài" if failure == "length" else "503") in warning
+        (
+            "vượt giới hạn độ dài"
+            if failure == "length"
+            else {"unavailable": "503", "quota": "429", "invalid_output": "502"}[failure]
+        )
+        in warning
         for warning in narrative.warnings
     )
 
