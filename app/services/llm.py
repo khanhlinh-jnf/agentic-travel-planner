@@ -6,7 +6,8 @@ import json
 import re
 from datetime import date, time
 from functools import lru_cache
-from time import perf_counter
+from random import uniform
+from time import perf_counter, sleep
 from types import SimpleNamespace
 
 from openai import LengthFinishReasonError, OpenAI
@@ -123,7 +124,7 @@ def _model_for_prompt(prompt):
     return model
 
 
-def _gemini_generate(messages, schema, model, cap):
+def _gemini_generate(messages, schema, model, cap, *, prompt=None):
     from google.genai import types
 
     system = "\n".join(message["content"] for message in messages if message["role"] == "system")
@@ -146,8 +147,26 @@ def _gemini_generate(messages, schema, model, cap):
     client = None
     try:
         client = _gemini_client()
-        _record_live_call()
-        response = client.models.generate_content(model=model, contents=contents, config=config)
+        for attempt in range(3):
+            _record_live_call()
+            try:
+                response = client.models.generate_content(
+                    model=model, contents=contents, config=config
+                )
+                break
+            except Exception as transient:
+                if getattr(transient, "code", None) not in {500, 502, 503, 504} or attempt == 2:
+                    raise
+                if prompt is not None:
+                    record_usage(None, model=model, prompt=prompt, error="GeminiTransientError")
+                delay = 2**attempt + uniform(0, 0.25)
+                emit(
+                    "gemini",
+                    "running",
+                    kind="retry",
+                    detail=f"Gemini tạm thời không sẵn sàng. Đang thử lần {attempt + 2}/3.",
+                )
+                sleep(delay)
     except LLMProviderError:
         raise
     except Exception as exc:
@@ -165,6 +184,12 @@ def _gemini_generate(messages, schema, model, cap):
         if code == 404:
             raise LLMProviderError(
                 "Model Gemini chưa khả dụng cho API key này. Kiểm tra LLM_MODEL.", status_code=503
+            ) from exc
+        if code in {500, 502, 503, 504}:
+            raise LLMProviderError(
+                f"Gemini tạm thời không sẵn sàng ({code}). Đã thử 3 lần. "
+                "Yêu cầu của bạn vẫn được giữ. Hãy thử lại sau một lát.",
+                status_code=503,
             ) from exc
         raise LLMProviderError("Chưa nhận được phản hồi từ Gemini. Hãy thử lại sau.") from exc
     usage = getattr(response, "usage_metadata", None)
@@ -248,7 +273,7 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
     ) as span:
         try:
             if settings.llm_provider == "gemini":
-                response = _gemini_generate(messages, schema, model, cap)
+                response = _gemini_generate(messages, schema, model, cap, prompt=prompt)
             else:
                 _record_live_call()
                 response = _client().chat.completions.parse(

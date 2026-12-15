@@ -64,7 +64,8 @@ async def test_runtime_gemini_uses_google_schema_and_records_thinking_tokens(gem
     _, _, calls, options = gemini_runtime
     with run_scope("gemini-runtime", "gemini-user", "start") as run:
         parsed = llm._managed_parse(
-            "trip_intake", TripRequestPatch,
+            "trip_intake",
+            TripRequestPatch,
             {"today": "2099-01-01", "current_request": "{}", "user_message": "2 people"},
         )
         assert parsed.travelers == 2
@@ -87,6 +88,69 @@ def test_gemini_credentials_cannot_be_satisfied_by_an_openai_key(gemini_runtime)
     with pytest.raises(RuntimeError, match="GEMINI_API_KEY"):
         llm.parse_trip_request("2 people")
     assert not calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", [500, 502, 503, 504])
+async def test_gemini_recovers_from_transient_errors_on_same_client(
+    gemini_runtime, monkeypatch, code
+):
+    _, response, calls, _ = gemini_runtime
+    pauses, acquired = [], []
+
+    class Unavailable(Exception):
+        pass
+
+    def generate(**kwargs):
+        calls.append(kwargs)
+        if len(calls) < 3:
+            error = Unavailable("private provider detail")
+            error.code = code
+            raise error
+        return response
+
+    def client():
+        acquired.append(1)
+        return SimpleNamespace(models=SimpleNamespace(generate_content=generate))
+
+    monkeypatch.setattr(llm, "_gemini_client", client)
+    monkeypatch.setattr(llm, "sleep", pauses.append, raising=False)
+    with run_scope("recover", "user", "start") as run:
+        result = llm.parse_trip_request("2 people")
+        assert result.travelers == 2
+        assert run.llm_calls == 3
+        assert len([e for e in run.events if e["kind"] == "retry"]) == 2
+        assert run.summary()["usage_incomplete"]
+    assert acquired == [1]
+    assert len(pauses) == 2 and 1 <= pauses[0] < pauses[1] <= 3
+
+
+@pytest.mark.asyncio
+async def test_persistent_gemini_503_stops_after_three_calls(gemini_runtime, monkeypatch):
+    from app.services.llm_errors import LLMProviderError
+
+    calls = []
+
+    class Unavailable(Exception):
+        code = 503
+
+    def generate(**kwargs):
+        calls.append(kwargs)
+        raise Unavailable("private provider detail")
+
+    monkeypatch.setattr(
+        llm,
+        "_gemini_client",
+        lambda: SimpleNamespace(models=SimpleNamespace(generate_content=generate)),
+    )
+    monkeypatch.setattr(llm, "sleep", lambda _: None, raising=False)
+    with run_scope("unavailable", "user", "start"):
+        with pytest.raises(LLMProviderError) as error:
+            llm.parse_trip_request("2 people")
+        assert error.value.status_code == 503
+        assert "3" in str(error.value)
+        assert "private" not in str(error.value)
+    assert len(calls) == 3
 
 
 @pytest.mark.asyncio
@@ -119,14 +183,22 @@ async def test_gemini_quota_error_never_retries_or_uses_openai(gemini_runtime, m
         calls.append(kwargs)
         raise QuotaError("provider detail must not reach the user")
 
-    monkeypatch.setattr(llm, "_gemini_client", lambda: SimpleNamespace(
-        models=SimpleNamespace(generate_content=fail)
-    ))
+    monkeypatch.setattr(
+        llm,
+        "_gemini_client",
+        lambda: SimpleNamespace(models=SimpleNamespace(generate_content=fail)),
+    )
     with run_scope("gemini-quota", "gemini-user", "start") as run:
         with pytest.raises(LLMProviderError) as error:
-            llm._managed_parse("trip_intake", TripRequestPatch, {
-                "today": "2099-01-01", "current_request": "{}", "user_message": "2 people",
-            })
+            llm._managed_parse(
+                "trip_intake",
+                TripRequestPatch,
+                {
+                    "today": "2099-01-01",
+                    "current_request": "{}",
+                    "user_message": "2 people",
+                },
+            )
         assert error.value.status_code == 429
         assert "provider detail" not in str(error.value)
         assert run.llm_calls == 1
@@ -146,9 +218,15 @@ async def test_gemini_invalid_output_keeps_actual_usage(gemini_runtime, invalid)
         response.text = "not JSON"
     with run_scope("gemini-invalid", "gemini-user", "start") as run:
         with pytest.raises(ModelOutputLimitError if invalid == "length" else LLMProviderError):
-            llm._managed_parse("trip_intake", TripRequestPatch, {
-                "today": "2099-01-01", "current_request": "{}", "user_message": "2 people",
-            })
+            llm._managed_parse(
+                "trip_intake",
+                TripRequestPatch,
+                {
+                    "today": "2099-01-01",
+                    "current_request": "{}",
+                    "user_message": "2 people",
+                },
+            )
         assert run.generations[-1]["output_tokens"] == 32
         assert run.generations[-1]["usage_available"]
         assert run.summary()["cost_usd"] is not None
@@ -203,13 +281,20 @@ async def test_runtime_rotates_three_clients_without_extra_provider_attempts(gem
     configured.gemini_api_keys = "second-test-key,third-test-key"
     with run_scope("three-keys", "fake-user", "start") as run:
         for index in range(3):
-            result = llm._managed_parse("trip_intake", TripRequestPatch, {
-                "today": "2099-01-01", "current_request": "{}",
-                "user_message": f"2 people, request {index}",
-            })
+            result = llm._managed_parse(
+                "trip_intake",
+                TripRequestPatch,
+                {
+                    "today": "2099-01-01",
+                    "current_request": "{}",
+                    "user_message": f"2 people, request {index}",
+                },
+            )
             assert result.travelers == 2
         assert run.llm_calls == 3
     assert len(calls) == 3
     assert [option["api_key"] for option in options] == [
-        "second-test-key", "third-test-key", "test-google-key",
+        "second-test-key",
+        "third-test-key",
+        "test-google-key",
     ]
