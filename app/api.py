@@ -23,6 +23,7 @@ from app.services.cost_control import BudgetExceeded
 from app.services.llm_errors import LLMProviderError
 from app.services.observability import history, lookup_run, run_scope, thread_lock
 from app.services.public_demo import visitor_id
+from app.services.trip_models import TripModel, available_models, default_model, model_scope
 
 router = APIRouter(prefix="/api/trips", tags=["travel-planner"])
 _stream_queue: ContextVar[Any] = ContextVar("stream_queue", default=None)
@@ -42,11 +43,17 @@ async def _execute_graph(thread_id, user_id, action, value):
     if lock.locked():
         raise HTTPException(status_code=409, detail="Trip is already running")
     async with lock:
-        if isinstance(value, Command):
+        if isinstance(value, dict):
+            model = value.get("llm_model")
+        else:
             snapshot = await travel_graph.aget_state(_config(thread_id))
-            if not snapshot.interrupts:
+            model = snapshot.values.get("llm_model")
+            if isinstance(value, Command) and not snapshot.interrupts:
                 raise HTTPException(status_code=409, detail="Trip is not waiting for input")
-        with run_scope(thread_id, user_id, action, queue=_stream_queue.get()) as run:
+        with (
+            model_scope(model or default_model(settings)),
+            run_scope(thread_id, user_id, action, queue=_stream_queue.get()) as run,
+        ):
             try:
                 result = await travel_graph.ainvoke(value, config=_config(thread_id))
                 run.status = (
@@ -113,6 +120,7 @@ def _stream(operation) -> StreamingResponse:
 
 
 class StartTripRequest(BaseModel):
+    llm_model: TripModel | None = None
     message: str = Field(min_length=3, max_length=4000)
     user_id: str = Field(default="demo-user", min_length=1, max_length=100)
 
@@ -213,6 +221,9 @@ async def list_trips():
 
 @router.post("/start")
 async def start_trip(payload: StartTripRequest) -> dict[str, Any]:
+    model = payload.llm_model or default_model(settings)
+    if not settings.use_mock_llm and model not in available_models(settings):
+        raise HTTPException(503, "Mô hình này chưa được cấu hình. Hãy chọn mô hình khác.")
     thread_id = str(uuid4())
     user_id = visitor_id.get() or payload.user_id
     await database.register_trip(thread_id, user_id)
@@ -220,6 +231,7 @@ async def start_trip(payload: StartTripRequest) -> dict[str, Any]:
         "thread_id": thread_id,
         "user_id": user_id,
         "raw_request": payload.message,
+        "llm_model": model if not settings.use_mock_llm else None,
         "errors": [],
         "warnings": [],
         "trace": [],

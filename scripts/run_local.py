@@ -1,4 +1,4 @@
-"""Run React and FastAPI together, using live Gemini with simulated travel data by default."""
+"""Run React and FastAPI together, using GPT-6 Luna with simulated travel data by default."""
 
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def main() -> int:
         "--live", action="store_true", help="Use configured model/provider modes from .env"
     )
     modes.add_argument(
-        "--gemini", action="store_true", help="Live Gemini with simulated travel data (default)"
+        "--gemini", action="store_true", help="Live Gemini with simulated travel data"
     )
     modes.add_argument(
         "--demo", action="store_true", help="Offline demo with no model API calls"
@@ -89,7 +89,7 @@ def main() -> int:
     parser.add_argument("--api-port", type=int, default=8000)
     parser.add_argument("--ui-port", type=int, default=5173)
     args = parser.parse_args()
-    use_gemini = not args.live and not args.demo
+    use_gemini = args.gemini
     if not shutil.which("node"):
         parser.error(
             "Node.js is required. Install Node.js 22 LTS and run npm install in frontend/."
@@ -112,6 +112,7 @@ def main() -> int:
             COST_BUDGET_ENABLED="false",
             USER_MEMORY_PATH=".cache/react-ui-memory.json",
         )
+        environment.update(LLM_PROVIDER="openai", LLM_MODEL="gpt-6-luna")
     if use_gemini:
         from dotenv import dotenv_values
 
@@ -123,10 +124,9 @@ def main() -> int:
             parser.error(
                 "Add GEMINI_API_KEY to the repository .env, or use --demo for offline mode."
             )
-        model = environment.get("LLM_MODEL", configured.get("LLM_MODEL", "")) or ""
         environment.update(
             LLM_PROVIDER="gemini",
-            LLM_MODEL=model if model.startswith("gemini-") else "gemini-3.5-flash-lite",
+            LLM_MODEL="gemini-3.5-flash-lite",
             USE_MOCK_LLM="false",
         )
     if args.demo:
@@ -171,7 +171,8 @@ def main() -> int:
         mode = (
             "live Gemini + simulated travel data" if use_gemini else
             "configured live/provider modes" if args.live else
-            "offline model + simulated travel data"
+            "offline model + simulated travel data" if args.demo else
+            "GPT-6 Luna + simulated travel data"
         )
         print(f"\nAgentic Travel: http://127.0.0.1:{args.ui_port}", flush=True)
         print(f"API: http://127.0.0.1:{args.api_port}/docs | Mode: {mode}", flush=True)

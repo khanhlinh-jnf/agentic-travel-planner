@@ -2,7 +2,7 @@
 
 The repository includes `render.yaml`: a free static site and one free Python web service.
 No Render database, paid disk, worker or scheduled keep-alive is created. The service uses
-real Gemini and live MCP travel providers, with clearly labelled fallback on provider errors.
+OpenAI, Gemini and live MCP travel providers, with clearly labelled fallback on provider errors.
 
 ## 1. Neon database
 
@@ -22,7 +22,17 @@ The API initializes its own schema and official LangGraph checkpoint tables at s
 There is no destructive automatic reset. If the configured database is unavailable,
 startup fails clearly instead of switching to volatile memory.
 
-## 2. Gemini keys
+## 2. Model credentials
+
+Set `OPENAI_API_KEYS` on the API service for GPT-6 Luna (default) and GPT-6.1 Terra.
+The server uses the first key. Verify access with a short trip request for each model.
+The model list only checks whether credentials are present.
+For ModelAPI.vn-issued keys set `OPENAI_BASE_URL=https://modelapi.vn/v1` in the backend
+environment before the first deploy. Leave it unset for direct OpenAI keys. Requests
+including trip details go to the selected gateway. Reseller prices stay unknown unless
+you configure `LLM_PRICES_JSON` with rates for your account.
+
+### Gemini keys
 
 Keep the current `GEMINI_API_KEY` and add the other keys privately:
 
@@ -50,6 +60,7 @@ Confirm the API instance is **Free**, and the frontend is a **Static Site**. Sup
 | API environment variable | Value |
 | --- | --- |
 | `DATABASE_URL` | Neon connection URI with SSL |
+| `OPENAI_API_KEYS` | OpenAI project key for Luna and Terra |
 | `GEMINI_API_KEYS` | All Gemini keys, comma-separated |
 | `SERPAPI_API_KEY` | SerpApi MCP credential shared by Google Flights, Google Hotels and Google Maps |
 | `CORS_ORIGINS` | Exact frontend origin, e.g. `https://agentic-travel-ui.onrender.com`; no trailing slash |
@@ -79,7 +90,7 @@ Other settings are supplied by the Blueprint:
 - One concurrent mutation, six mutations per minute, 60 per database UTC day.
 - POST actions include starts, revisions, approvals and provider lookups. They consume a
   reservation before executing; reads/deletion do not consume model-action allowance.
-- Real Gemini, live MCP travel search with error fallback, no cache embeddings or other optional paid integrations.
+- GPT-6 Luna, GPT-6.1 Terra and Gemini 3.5 Flash Lite, live MCP travel search with error fallback, no cache embeddings or other optional paid integrations.
 
 ## 4. Check the deployment
 
@@ -88,7 +99,7 @@ Other settings are supplied by the Blueprint:
 ```
 
 This makes only readiness/CORS requests, no model calls. Expected capabilities:
-`llm_provider=gemini`, `llm_mode=live`, `trip_persistence=postgres`, `travel_data_mode=mock`.
+`llm_provider=openai`, `llm_model=gpt-6-luna`, `llm_mode=live`, `trip_persistence=postgres`, `travel_data_mode=live_with_fallback`.
 
 Then make one trip in the browser, wait for plan review, and redeploy/restart the API. Reopen
 the same browser: the trip, conversation, budget, run history and review interrupt should
@@ -129,5 +140,5 @@ Integration tests create synthetic trips and reset the test database's daily cou
 GitHub `Deployment checks` workflow supplies an isolated PostgreSQL 17 service and runs the
 backend suite plus browser checks without Gemini credentials or live travel API calls.
 
-Local Gemini remains `.\.venv\Scripts\python.exe scripts/run_local.py`. With `DATABASE_URL`,
+Local Gemini uses `.\.venv\Scripts\python.exe scripts/run_local.py --gemini`. With `DATABASE_URL`,
 it uses Postgres. `--demo` explicitly disables remote database persistence and all model calls.

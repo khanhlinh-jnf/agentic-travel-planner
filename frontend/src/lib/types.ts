@@ -167,6 +167,7 @@ export interface TripResponse {
   phase: string
   interrupt: { kind: 'clarification' | 'plan_review'; message: string; questions?: string[] } | null
   state: {
+    llm_model?: TripModel | null
     raw_request: string
     trip_request?: TripRequest
     trip_plan?: Plan
@@ -194,7 +195,15 @@ export interface ResumePayload {
   selected_flight_id?: string
   hotel_selection_ids?: string[]
 }
+export const modelNames = {
+  'gpt-6-luna': 'GPT-6 Luna',
+  'gpt-6.1-terra': 'GPT-6.1 Terra',
+  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
+} as const
+export type TripModel = keyof typeof modelNames
 export interface Capabilities {
+  available_models?: TripModel[]
+  openai_gateway?: string
   llm_mode: string
   llm_provider: 'gemini' | 'openai'
   llm_model: string

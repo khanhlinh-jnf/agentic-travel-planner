@@ -22,6 +22,7 @@ class TravelState(TypedDict, total=False):
     thread_id: str
     user_id: str
     raw_request: str
+    llm_model: str | None
     trip_request: TripRequest
     user_preferences: UserPreferences
     missing_fields: list[str]

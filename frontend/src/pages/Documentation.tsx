@@ -146,8 +146,9 @@ export function Documentation({
           <dl className="doc-facts">
             <dt>Hiểu yêu cầu</dt>
             <dd>
-              Gemini là mô hình mặc định khi chạy trực tuyến. OpenAI là lựa chọn cấu hình thêm.
-              Pydantic kiểm tra kết quả có cấu trúc trước khi cập nhật yêu cầu chuyến đi.
+              GPT-6 Luna là lựa chọn mặc định. Bạn có thể chọn GPT-6.1 Terra hoặc Gemini 3.5 Flash
+              Lite khi tạo chuyến. Trợ lý giữ lựa chọn này khi hỏi lại và chỉnh lịch. Pydantic kiểm
+              tra kết quả có cấu trúc trước khi cập nhật yêu cầu chuyến đi.
             </dd>
             <dt>Hỏi lại khi thiếu</dt>
             <dd>

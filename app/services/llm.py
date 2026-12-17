@@ -10,7 +10,7 @@ from random import uniform
 from time import perf_counter, sleep
 from types import SimpleNamespace
 
-from openai import LengthFinishReasonError, OpenAI
+from openai import APIError, LengthFinishReasonError, OpenAI
 
 from app.config import settings
 from app.prompts import registry
@@ -37,13 +37,17 @@ from app.services.observability import (
     record_usage,
     update_span,
 )
+from app.services.trip_models import provider_for, selected_model
 
 
 @lru_cache(maxsize=1)
 def _client() -> OpenAI:
     if not settings.primary_api_key:
         raise RuntimeError("OPENAI_API_KEYS chưa được cấu hình")
-    return OpenAI(api_key=settings.primary_api_key, max_retries=0, timeout=120)
+    return OpenAI(
+        api_key=settings.primary_api_key, base_url=settings.openai_base_url,
+        max_retries=0, timeout=120,
+    )
 
 
 @lru_cache(maxsize=16)
@@ -100,24 +104,31 @@ def live_call_count() -> int:
     return run.llm_calls if run else 0
 
 
+def _provider() -> str:
+    model = selected_model.get()
+    return provider_for(model) if model else settings.llm_provider
+
+
 def live_model_available() -> bool:
     return bool(
-        configured_keys(settings) if settings.llm_provider == "gemini" else settings.primary_api_key
+        configured_keys(settings) if _provider() == "gemini" else settings.primary_api_key
     )
 
 
 def _use_offline_fallback() -> bool:
     if settings.use_mock_llm:
         return True
-    if settings.llm_provider == "gemini" and not live_model_available():
+    if _provider() == "gemini" and not live_model_available():
         raise LLMConfigurationError("Chưa có GEMINI_API_KEY hoặc GEMINI_API_KEYS trong .env.")
+    if selected_model.get() and not live_model_available():
+        raise LLMConfigurationError("Chưa có OPENAI_API_KEYS cho mô hình đã chọn.")
     return not live_model_available()
 
 
 def _model_for_prompt(prompt):
-    model = prompt.config.get("model") or settings.llm_model
-    mismatch = (settings.llm_provider == "gemini" and not model.startswith("gemini-")) or (
-        settings.llm_provider == "openai" and model.startswith("gemini-")
+    model = selected_model.get() or prompt.config.get("model") or settings.llm_model
+    mismatch = (_provider() == "gemini" and not model.startswith("gemini-")) or (
+        _provider() == "openai" and model.startswith("gemini-")
     )
     if mismatch:
         raise LLMConfigurationError("LLM_MODEL không khớp LLM_PROVIDER. Kiểm tra cấu hình .env.")
@@ -226,6 +237,12 @@ def _record_live_call() -> None:
         run.llm_calls += 1
 
 
+def _openai_options(model, name):
+    if model in ("gpt-6-luna", "gpt-6.1-terra"):
+        return {"reasoning_effort": "low" if name == "itinerary_planner" else "none"}
+    return {}
+
+
 def _managed_parse(name, schema, variables, *, token_limit=None):
     from app.services.model_pipeline import execute_model_call
 
@@ -240,7 +257,11 @@ def _managed_parse(name, schema, variables, *, token_limit=None):
         schema,
         variables,
         model=model,
-        params={"max_completion_tokens": cap, "provider": settings.llm_provider},
+        params={
+            "max_completion_tokens": cap, "provider": _provider(),
+            **({"base_url": settings.openai_base_url} if _provider() == "openai" else {}),
+            **_openai_options(model, name),
+        },
         call=lambda: _provider_parse(name, schema, variables, token_limit=token_limit),
     )
 
@@ -256,7 +277,7 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
         token_limit or int(prompt.config["max_completion_tokens"]),
     )
     metadata = {
-        "provider": settings.llm_provider,
+        "provider": _provider(),
         "prompt": prompt.reference(),
         "max_completion_tokens": cap,
     }
@@ -272,7 +293,7 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
         input=messages if settings.telemetry_capture_content else {"captured": False},
     ) as span:
         try:
-            if settings.llm_provider == "gemini":
+            if _provider() == "gemini":
                 response = _gemini_generate(messages, schema, model, cap, prompt=prompt)
             else:
                 _record_live_call()
@@ -281,6 +302,7 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
                     messages=messages,
                     response_format=schema,
                     max_completion_tokens=cap,
+                    **_openai_options(model, name),
                 )
         except Exception as exc:
             record = record_usage(
@@ -291,12 +313,21 @@ def _provider_parse(name, schema, variables, *, token_limit=None):
             )
             _update_generation(span, record)
             record["duration_ms"] = round((perf_counter() - started) * 1000)
-            record["provider"] = settings.llm_provider
+            record["provider"] = _provider()
             update_span(span, level="ERROR", status_message=type(exc).__name__)
+            if isinstance(exc, APIError):
+                status = getattr(exc, "status_code", None)
+                host = settings.openai_gateway
+                reason = {
+                    429: f"{host} đã đạt giới hạn lượt gọi hoặc hạn mức thanh toán.",
+                    401: f"{host} không chấp nhận API key trên máy chủ.",
+                    403: f"Tài khoản {host} chưa có quyền dùng mô hình này.",
+                }.get(status, f"{host} chưa trả được kết quả. Hãy thử lại sau.")
+                raise LLMProviderError(reason, status_code=429 if status == 429 else 502) from exc
             raise
         record = record_usage(response, model=model, prompt=prompt)
         record["duration_ms"] = round((perf_counter() - started) * 1000)
-        record["provider"] = settings.llm_provider
+        record["provider"] = _provider()
         _update_generation(span, record)
         parsed = response.choices[0].message.parsed
         if settings.telemetry_capture_content and parsed is not None:
@@ -571,11 +602,14 @@ def draft_narrative(
         )
         return fallback
     except LLMProviderError as exc:
-        code = getattr(exc.__cause__, "code", None) or exc.status_code
+        provider = "Gemini" if _provider() == "gemini" else settings.openai_gateway
+        code = exc.status_code
+        if provider == "Gemini":
+            code = getattr(exc.__cause__, "code", None) or code
         emit("planner_agent", "fallback", detail=f"Model unavailable ({code})")
         fallback = _fallback_narrative(request, places, revision_instruction)
         reason = (
-            f"Gemini bị giới hạn lượt gọi/quota ({code})"
+            f"{provider} bị giới hạn lượt gọi/quota ({code})"
             if code == 429
             else f"Model chưa tạo được lịch trình ({code})"
         )

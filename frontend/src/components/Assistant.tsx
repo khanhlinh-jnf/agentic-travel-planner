@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Check, Compass, MessageCircle, PanelLeftClose, Sparkles } from 'lucide-react'
+import { modelNames } from '../lib/types'
 import type { Planner } from '../lib/usePlanner'
 import { AgentActivity } from './AgentActivity'
 import { ClarificationCard } from './Clarification'
@@ -86,9 +87,11 @@ export function Assistant({
             <Compass size={21} strokeWidth={1.4} />
           </span>
           <p>
-            Một chuyến đi,
+            {result?.state.llm_model ? 'Trợ lý cho chuyến đi' : 'Một chuyến đi,'}
             <br />
-            <strong>theo cách của bạn.</strong>
+            <strong>
+              {result?.state.llm_model ? modelNames[result.state.llm_model] : 'theo cách của bạn.'}
+            </strong>
           </p>
         </div>
         <div className="conversation" aria-label="Lịch sử trò chuyện">
