@@ -49,6 +49,11 @@ for (const [index, model] of models.entries()) {
     })
     const pickerBottom = await picker.evaluate((node) => node.getBoundingClientRect().bottom)
     expect(outlineTop - pickerBottom).toBeGreaterThanOrEqual(8)
+    const hintTop = await page
+      .locator('#prompt-shortcut')
+      .evaluate((node) => node.getBoundingClientRect().top)
+    const promptBottom = await prompt.evaluate((node) => node.getBoundingClientRect().bottom)
+    expect(hintTop - promptBottom).toBeGreaterThanOrEqual(12)
     await page.locator('#trip-input').screenshot({
       path: path.resolve('../.cache/ui-review', 'model-choice-' + width + '.png'),
       animations: 'disabled',
