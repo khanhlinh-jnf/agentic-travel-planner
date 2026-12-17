@@ -506,8 +506,10 @@
   height: 91px;
   min-height: 70px;
   max-height: 240px;
-  padding: 14px 0 10px;
+  margin-block-start: 12px;
+  padding: 10px 12px;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   font-size: 14px;
