@@ -28,20 +28,11 @@ cd ..
 .\.venv\Scripts\python.exe scripts/run_local.py
 ```
 
-Open **http://127.0.0.1:5173**. The launcher starts both services and defaults to real Gemini with explicitly labelled mock travel providers. Add `GEMINI_API_KEY` to the repository `.env` first. It does not edit `.env`. Stop both services with Ctrl+C. Use `--demo` for an offline demo with no model API calls.
-
-For real Gemini with simulated flights, hotels and places, add `GEMINI_API_KEY` to the
-repository `.env` and run:
-
-```powershell
-.\.venv\Scripts\python.exe scripts/run_local.py
-```
-
-No mode flag is needed; `--gemini` remains a compatible alias. The default model is
-`gemini-3.5-flash-lite`; `LLM_MODEL=gemini-...` in `.env` can override it.
-This mode uses Gemini API tokens. It never uses the OpenAI key. The home page displays the
-actual provider/model; `/api/capabilities` also reports whether model and travel data are live.
-Google quota and missing-key failures are surfaced to the user.
+Open **http://127.0.0.1:5173**. The launcher defaults to GPT-6 Luna and simulated travel data.
+Set `OPENAI_API_KEYS` and `GEMINI_API_KEYS` in the backend `.env` to enable all choices.
+Choose Luna, Terra or Gemini 3.5 Flash Lite in the trip form. The selection stays with
+the trip. Use `--gemini` to start with Gemini selected or `--demo` for an offline demo.
+Stop both services with Ctrl+C.
 
 Use all configured provider/model and travel settings in `.env`:
 

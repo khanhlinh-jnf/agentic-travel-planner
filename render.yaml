@@ -10,6 +10,8 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      - key: OPENAI_API_KEYS
+        sync: false
       - key: GEMINI_API_KEYS
         sync: false
       - key: SERPAPI_API_KEY
@@ -25,9 +27,9 @@ services:
       - key: DEMO_CONCURRENT_ACTIONS
         value: "1"
       - key: LLM_PROVIDER
-        value: gemini
+        value: openai
       - key: LLM_MODEL
-        value: gemini-3.5-flash-lite
+        value: gpt-6-luna
       - key: USE_MOCK_LLM
         value: "false"
       - key: USE_MOCK_TRAVEL_DATA

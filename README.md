@@ -34,7 +34,7 @@ flowchart LR
 |---|---|---|
 | Flights and places | Google Flights / Google Maps via SerpApi MCP | Clearly labelled `mock` data |
 | Hotels | Google Hotels via SerpApi MCP | Clearly labelled `mock` data |
-| Request understanding and itinerary | Gemini structured output (default); OpenAI when explicitly selected | Explicit offline demo mode |
+| Request understanding and itinerary | GPT-6 Luna (default), GPT-6.1 Terra or Gemini 3.5 Flash Lite | Explicit offline demo mode |
 
 Live and mock evidence are never silently mixed. If a provider fails or a key is missing, the UI marks the fallback source.
 
@@ -67,8 +67,8 @@ cd ..
 .\.venv\Scripts\python.exe scripts/run_local.py
 ```
 
-Open <http://127.0.0.1:5173>. This defaults to real Gemini with simulated travel data;
-add `GEMINI_API_KEY` to `.env` first. Use `--demo` for an offline demo with no model API
+Open <http://127.0.0.1:5173>. This defaults to GPT-6 Luna with simulated travel data.
+Add `OPENAI_API_KEYS` to `.env` first. Use `--demo` for an offline demo with no model API
 calls, or `--live` to use all configured model/travel provider settings.
 See [frontend setup and browser checks](frontend/README.md) for details. The Streamlit client
 below remains available.
@@ -94,28 +94,28 @@ USE_MOCK_TRAVEL_DATA=true
 
 For the React launcher, run `python scripts/run_local.py --demo`.
 
-**Live Gemini with simulated travel data — add your key to `.env`**
+**Choose a model for each trip**
+
+Set these backend variables privately in `.env`:
 
 ```dotenv
-LLM_PROVIDER=gemini
-LLM_MODEL=gemini-3.5-flash-lite
+LLM_PROVIDER=openai
+LLM_MODEL=gpt-6-luna
+OPENAI_API_KEYS=your-openai-key
 GEMINI_API_KEY=your-google-ai-studio-key
 USE_MOCK_LLM=false
 USE_MOCK_TRAVEL_DATA=true
 ```
 
-```powershell
-.\.venv\Scripts\python.exe scripts/run_local.py
-```
+With a ModelAPI.vn key, also set `OPENAI_BASE_URL=https://modelapi.vn/v1` on the backend.
+The home page offers GPT-6 Luna (default), GPT-6.1 Terra and Gemini 3.5 Flash Lite.
+The API accepts an optional `llm_model` on trip start. Use `gpt-6-luna`, `gpt-6.1-terra`
+or `gemini-3.5-flash-lite`. The checkpoint retains the choice across clarification,
+revision and retry. A provider error never switches the trip to another model.
+`GET /api/capabilities` reports configured models. A key may still be expired or out of quota.
 
-The Gemini adapter uses Google structured output, records actual usage (including thinking
-tokens), and reports quota/configuration failures. It never falls back to OpenAI. The home
-page and `GET /api/capabilities` show the active provider, model and data mode. The launcher
-without a mode flag uses Gemini. Use `--demo` to explicitly choose offline mode;
-`--gemini` remains a compatible alias for the default.
-
-To explicitly use OpenAI instead, set `LLM_PROVIDER=openai`, `LLM_MODEL=gpt-5.4-mini`,
-and `OPENAI_API_KEYS` in `.env`, then launch with `--live`.
+Run the launcher without flags for Luna with simulated travel data, `--gemini` for
+Gemini as the initial selection, or `--demo` for offline mode.
 
 **Live travel search — add the search provider keys to `.env` and use `--live`**
 
@@ -167,7 +167,7 @@ Open the app at <http://127.0.0.1:8501>. API documentation is available at <http
 Use the included [Render Blueprint](render.yaml) for the React static site and one free
 FastAPI service, with a Neon Postgres database. Follow the [deployment runbook](docs/DEPLOY_RENDER_NEON.md)
 for credentials, public URLs, CORS and verification. The public configuration uses real
-Gemini, live MCP travel data with fallback on provider errors, browser-specific access and durable daily action limits.
+OpenAI and Gemini models, live MCP travel data with fallback on provider errors, browser-specific access and durable daily action limits.
 
 Postgres preserves graph interrupts, itineraries, preferences, conversation and run history
 across restarts. Locally, no `DATABASE_URL` keeps the existing memory/JSON behavior;
@@ -200,7 +200,7 @@ Live runs record provider usage and include embedding costs; use a fresh output 
 
 ## Built with
 
-`React` · `TypeScript` · `FastAPI` · `LangGraph` · `MCP` · `Gemini` · `OpenAI (optional)` · `Streamlit` · `SerpApi (Google Flights, Hotels, Maps)` · `Langfuse`
+`React` · `TypeScript` · `FastAPI` · `LangGraph` · `MCP` · `Gemini` · `OpenAI` · `Streamlit` · `SerpApi (Google Flights, Hotels, Maps)` · `Langfuse`
 
 ---
 

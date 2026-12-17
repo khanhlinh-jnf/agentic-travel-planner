@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, request, streamTrip, waitForBackend } from './api'
 import { browserId, readTrips, writeTrips } from './storage'
-import type { Message, ProgressEvent, ResumePayload, SavedTrip, TripResponse } from './types'
+import type {
+  Message,
+  ProgressEvent,
+  ResumePayload,
+  SavedTrip,
+  TripModel,
+  TripResponse,
+} from './types'
 
 export function usePlanner(connected = true) {
   const [trips, setTrips] = useState(readTrips)
@@ -19,7 +26,7 @@ export function usePlanner(connected = true) {
   const loadGeneration = useRef(0)
   const userId = useRef(browserId())
   const lastAttempt = useRef<{
-    payload: ResumePayload | { message: string; user_id: string }
+    payload: ResumePayload | { message: string; user_id: string; llm_model?: TripModel }
     isStart: boolean
   } | null>(null)
   const [canRetry, setCanRetry] = useState(false)
@@ -63,7 +70,7 @@ export function usePlanner(connected = true) {
   }, [])
 
   async function execute(
-    payload: ResumePayload | { message: string; user_id: string },
+    payload: ResumePayload | { message: string; user_id: string; llm_model?: TripModel },
     isStart: boolean,
     retryThread?: string,
     retrying = false,
@@ -229,7 +236,8 @@ export function usePlanner(connected = true) {
     error,
     stale,
     storageError,
-    start: (message: string) => execute({ message, user_id: userId.current }, true),
+    start: (message: string, model?: TripModel) =>
+      execute({ message, user_id: userId.current, llm_model: model }, true),
     resume: (payload: ResumePayload) => execute(payload, false),
     recover,
     canRetry,

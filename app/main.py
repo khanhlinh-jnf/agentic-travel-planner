@@ -10,11 +10,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import router as trips_router
 from app.config import settings
 from app.services import database
-from app.services.gemini_keys import configured_keys
 from app.services.llm import close_llm_clients
 from app.services.model_pipeline import close_cache_services
 from app.services.observability import langfuse_client
 from app.services.public_demo import PublicDemoMiddleware
+from app.services.trip_models import available_models, default_model, provider_for
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO),
@@ -82,15 +82,17 @@ async def health() -> dict[str, str]:
 
 
 @app.get("/api/capabilities", tags=["system"])
-async def capabilities() -> dict[str, str]:
+async def capabilities() -> dict[str, str | list[str]]:
     """Non-secret mode information for honest frontend source labels."""
-    key_present = bool(
-        configured_keys(settings) if settings.llm_provider == "gemini" else settings.primary_api_key
-    )
+    models = available_models(settings)
+    model = default_model(settings)
+    key_present = model in models
     return {
         "llm_mode": "mock" if settings.use_mock_llm else "live" if key_present else "unconfigured",
-        "llm_provider": settings.llm_provider,
-        "llm_model": settings.llm_model,
+        "llm_provider": provider_for(model),
+        "llm_model": model,
+        "available_models": models,
+        "openai_gateway": getattr(settings, "openai_gateway", "OpenAI"),
         "travel_data_mode": "mock" if settings.use_mock_travel_data else "live_with_fallback",
         "hotel_provider": "serpapi_google_hotels",
         "trip_persistence": "postgres" if database.enabled() else "memory",

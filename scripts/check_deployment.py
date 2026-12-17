@@ -31,7 +31,9 @@ def main():
                 return 1
             time.sleep(3)
     expected = {
-        "llm_provider": "gemini",
+        "llm_provider": "openai",
+        "llm_model": "gpt-6-luna",
+        "available_models": ["gpt-6-luna", "gpt-6.1-terra", "gemini-3.5-flash-lite"],
         "llm_mode": "live",
         "trip_persistence": "postgres",
         "travel_data_mode": "live_with_fallback",

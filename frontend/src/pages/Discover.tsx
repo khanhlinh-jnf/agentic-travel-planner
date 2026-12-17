@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { destinations, futureDate, samplePrompt, suggestion } from '../lib/content'
 import { Alert, Button, Dialog } from '../components/ui'
-import type { Capabilities } from '../lib/types'
+import { modelNames, type TripModel, type Capabilities } from '../lib/types'
 
 export function Discover({
   demo = false,
@@ -19,7 +19,7 @@ export function Discover({
   capabilities,
   connecting = false,
 }: {
-  onStart: (message: string) => void
+  onStart: (message: string, model?: TripModel) => void
   capabilities: Capabilities | null
   connecting?: boolean
   demo?: boolean
@@ -36,8 +36,19 @@ export function Discover({
   const [error, setError] = useState('')
   const textarea = useRef<HTMLTextAreaElement>(null)
   const [sample] = useState(samplePrompt)
+  const [choice, setChoice] = useState<TripModel>()
+  const available = capabilities?.available_models
+  const preferred = capabilities?.llm_model as TripModel | undefined
+  const model =
+    choice && available?.includes(choice)
+      ? choice
+      : preferred && available?.includes(preferred)
+        ? preferred
+        : available?.[0]
+  const live = capabilities && capabilities.llm_mode !== 'mock'
+  const unavailable = !!live && !model && !!available
   function submit(text = prompt) {
-    if (connecting) return
+    if (connecting || unavailable) return
     if (text.trim().length < 3) {
       setError('Hãy viết điểm đến hoặc mô tả chuyến đi bạn muốn.')
       textarea.current?.focus()
@@ -46,7 +57,7 @@ export function Discover({
     const extras = customized
       ? `\nThông tin bổ sung: khởi hành từ ${origin}, ngày đi ${departure}, ngày về ${returnDate}, ${travelers} người, ngân sách tổng ${budget} VND, nhịp độ ${pace}.`
       : ''
-    onStart(text.trim() + extras)
+    onStart(text.trim() + extras, model)
   }
   function fill(destination: (typeof destinations)[number]) {
     setPrompt(suggestion(destination))
@@ -109,9 +120,33 @@ export function Discover({
             submit()
           }}
         >
-          <label htmlFor="trip-prompt">
-            <Sparkles size={17} aria-hidden="true" /> Bạn đang nghĩ về chuyến đi nào?
-          </label>
+          <div className="composer-heading">
+            <label htmlFor="trip-prompt">
+              <Sparkles size={17} aria-hidden="true" /> Bạn đang nghĩ về chuyến đi nào?
+            </label>
+            {live && available && (
+              <div className="model-picker">
+                <select
+                  aria-label="Mô hình AI cho chuyến đi"
+                  value={model ?? ''}
+                  disabled={unavailable || connecting}
+                  onChange={(event) => setChoice(event.target.value as TripModel)}
+                >
+                  {!model && <option value="">Chưa có mô hình</option>}
+                  {Object.entries(modelNames).map(([id, label]) => {
+                    const enabled = available.includes(id as TripModel)
+                    return (
+                      <option key={id} value={id} disabled={!enabled}>
+                        {label}
+                        {enabled ? '' : ' · Chưa cấu hình'}
+                      </option>
+                    )
+                  })}
+                </select>
+                <ChevronDown size={15} aria-hidden="true" />
+              </div>
+            )}
+          </div>
           <textarea
             id="trip-prompt"
             ref={textarea}
@@ -174,7 +209,7 @@ export function Discover({
                 <SlidersHorizontal size={16} />
               </button>
             </div>
-            <Button type="submit" disabled={connecting}>
+            <Button type="submit" disabled={connecting || unavailable}>
               {connecting ? 'Đang kết nối trợ lý…' : 'Lập kế hoạch'}
               <ArrowRight size={18} aria-hidden="true" />
             </Button>
@@ -182,20 +217,16 @@ export function Discover({
         </form>
         <div className="hero-footnote" id="prompt-hint">
           <span>
-            <Compass size={14} aria-hidden="true" /> Bạn chọn điểm đến. Bạn quyết định hành trình.
+            <Compass size={14} aria-hidden="true" />
+            {model?.startsWith('gpt-') && capabilities?.openai_gateway === 'ModelAPI.vn'
+              ? 'Yêu cầu được gửi qua ModelAPI.vn. Tránh nhập thông tin nhạy cảm.'
+              : 'Bạn chọn điểm đến. Bạn quyết định hành trình.'}
           </span>
           {capabilities?.travel_data_mode === 'mock' && (
             <span className="demo-note">Đang dùng dữ liệu du lịch mô phỏng</span>
           )}
-          {capabilities && (
-            <span>
-              {capabilities.llm_mode === 'mock'
-                ? 'AI mô phỏng · không gọi model'
-                : capabilities.llm_mode === 'unconfigured'
-                  ? `Chưa có API key ${capabilities.llm_provider === 'gemini' ? 'Gemini' : 'OpenAI'}`
-                  : `${capabilities.llm_provider === 'gemini' ? 'Gemini' : 'OpenAI'} · ${capabilities.llm_model}`}
-            </span>
-          )}
+          {capabilities?.llm_mode === 'mock' && <span>AI mô phỏng · không gọi model</span>}
+          {unavailable && <span role="alert">Chưa có mô hình AI nào được cấu hình.</span>}
         </div>
       </section>
       <section className="inspiration-section" aria-labelledby="inspiration-title">

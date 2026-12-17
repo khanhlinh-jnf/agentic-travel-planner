@@ -69,7 +69,7 @@ function Application() {
         <Discover
           key={route}
           demo={route === '/demo'}
-          onStart={(message) => void planner.start(message)}
+          onStart={(message, model) => void planner.start(message, model)}
           capabilities={capabilities}
           connecting={backend.status !== 'ready'}
         />

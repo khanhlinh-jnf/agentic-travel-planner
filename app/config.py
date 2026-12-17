@@ -30,10 +30,13 @@ class Settings(BaseSettings):
     demo_daily_action_limit: int = Field(default=60, ge=1, alias="DEMO_DAILY_ACTION_LIMIT")
     demo_concurrent_actions: int = Field(default=1, ge=1, le=4, alias="DEMO_CONCURRENT_ACTIONS")
 
+    openai_base_url: Literal["https://api.openai.com/v1", "https://modelapi.vn/v1"] = Field(
+        default="https://api.openai.com/v1", alias="OPENAI_BASE_URL"
+    )
     openai_api_keys: str = Field(default="", alias="OPENAI_API_KEYS")
     openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
-    llm_provider: Literal["gemini", "openai"] = Field(default="gemini", alias="LLM_PROVIDER")
-    llm_model: str = Field(default="gemini-3.5-flash-lite", alias="LLM_MODEL")
+    llm_provider: Literal["gemini", "openai"] = Field(default="openai", alias="LLM_PROVIDER")
+    llm_model: str = Field(default="gpt-6-luna", alias="LLM_MODEL")
     llm_max_completion_tokens: int = Field(default=3200, alias="LLM_MAX_COMPLETION_TOKENS")
     use_mock_llm: bool = Field(default=False, alias="USE_MOCK_LLM")
 
@@ -93,6 +96,10 @@ class Settings(BaseSettings):
     llm_prices_json: str = Field(default="{}", alias="LLM_PRICES_JSON")
     prompt_ab_enabled: bool = Field(default=False, alias="PROMPT_AB_ENABLED")
     prompt_ab_treatment_pct: int = Field(default=10, ge=0, le=100, alias="PROMPT_AB_TREATMENT_PCT")
+
+    @property
+    def openai_gateway(self) -> str:
+        return "ModelAPI.vn" if self.openai_base_url == "https://modelapi.vn/v1" else "OpenAI"
 
     @property
     def api_keys(self) -> list[str]:

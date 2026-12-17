@@ -455,7 +455,44 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-panel);
 }
-.trip-composer > label {
+.composer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.model-picker {
+  position: relative;
+  color: var(--forest);
+  max-width: 100%;
+}
+.model-picker select {
+  appearance: none;
+  background: var(--sage, #e9f0e7);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 7px 34px 7px 12px;
+  min-height: 38px;
+  width: 212px;
+  max-width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.model-picker select:hover,
+.model-picker select:focus-visible {
+  border-color: var(--forest);
+}
+.model-picker svg {
+  pointer-events: none;
+  position: absolute;
+  right: 11px;
+  top: calc(50% - 7px);
+}
+.composer-heading > label {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -3054,7 +3091,7 @@ td:last-child {
     margin-top: 24px;
     padding: 18px 16px 14px;
   }
-  .trip-composer > label {
+  .composer-heading > label {
     font-size: 14px;
   }
   .trip-composer textarea {

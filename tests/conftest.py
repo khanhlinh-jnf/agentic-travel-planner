@@ -2,7 +2,8 @@ import os
 
 # Keep legacy OpenAI unit stubs deterministic, independently of the user's live provider.
 os.environ["LLM_PROVIDER"] = "openai"
-os.environ["LLM_MODEL"] = "gpt-5.4-mini"
+os.environ["LLM_MODEL"] = "gpt-6-luna"
+os.environ["OPENAI_BASE_URL"] = "https://api.openai.com/v1"
 os.environ["USE_MOCK_LLM"] = "true"
 os.environ["USE_MOCK_TRAVEL_DATA"] = "true"
 os.environ["USER_MEMORY_PATH"] = "./data/user_memory.test.json"
