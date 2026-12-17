@@ -378,6 +378,8 @@ async def flight_booking_options(thread_id: str, payload: OptionDetailRequest) -
     flight = next((option for option in flights if option.id == payload.option_id), None)
     if not flight:
         raise HTTPException(status_code=404, detail="Flight option not found")
+    if flight.fare_source in {"google_travel_explore", "separate_tickets"}:
+        raise HTTPException(409, "Chưa có thông tin nơi bán cho toàn bộ hành trình này.")
     if not all((request.origin, request.destination, request.departure_date, request.travelers)):
         raise HTTPException(status_code=409, detail="Trip request is incomplete")
     calls = quota.total(thread_id)

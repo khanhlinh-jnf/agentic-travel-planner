@@ -106,6 +106,13 @@ def _next_handoff(queue: list[AgentName], completed: AgentName) -> tuple[list[Ag
 def _live_search_allowed(state: TravelState) -> bool:
     allowed = quota.total(state.get("thread_id", "")) < settings.max_external_search_calls_per_plan
     if not allowed and not settings.use_mock_travel_data:
+        # Finish the initial plan with labelled estimates if flight recovery used the budget.
+        if (
+            state.get("flight_options")
+            and not state.get("trip_plan")
+            and state.get("active_agent") in {"hotel", "place"}
+        ):
+            return False
         raise RuntimeError("Đã hết lượt tra cứu trực tuyến của chuyến đi. Hãy tạo chuyến mới.")
     return allowed
 

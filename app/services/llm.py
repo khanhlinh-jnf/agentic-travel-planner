@@ -544,6 +544,8 @@ def draft_narrative(
         ),
         "return_leg": flight.return_leg.model_dump(mode="json") if flight.return_leg else None,
     }
+    if flight.fare_source == "google_travel_explore":
+        flight_evidence["note"] = "Chưa có giờ bay. Giữ ngày đi và về linh hoạt, không tự đặt giờ."
     hotel_evidence = {
         "name": hotel.name,
         "area": hotel.area,

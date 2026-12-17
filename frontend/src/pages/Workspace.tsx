@@ -96,7 +96,10 @@ export function Workspace({ planner }: { planner: Planner }) {
     }
   }, [])
   useEffect(() => {
-    if (centerScroll.current) centerScroll.current.scrollTop = 0
+    if (centerScroll.current) {
+      centerScroll.current.scrollTop = 0
+      centerScroll.current.classList.remove('days-pinned')
+    }
   }, [tab, day])
   useEffect(() => {
     if (plan) {
@@ -472,6 +475,13 @@ export function Workspace({ planner }: { planner: Planner }) {
           <div
             className="center-scroll"
             ref={centerScroll}
+            onScroll={({ currentTarget }) => {
+              const intro = currentTarget.querySelector<HTMLElement>('.plan-introduction')
+              currentTarget.classList.toggle(
+                'days-pinned',
+                !!intro && currentTarget.scrollTop >= intro.offsetHeight,
+              )
+            }}
             id="center-content"
             role="tabpanel"
             aria-labelledby={`center-tab-${tab}`}
@@ -612,6 +622,10 @@ export function Workspace({ planner }: { planner: Planner }) {
               <button className="text-link" onClick={() => setTab('budget')}>
                 Chi tiết ngân sách <ChevronRight size={15} />
               </button>
+              <small className="verification-help">
+                <span>“Cần xác minh”</span> nghĩa là giá, địa chỉ hoặc giờ mở cửa chưa được xác
+                nhận.
+              </small>
             </div>
           )}
         </section>

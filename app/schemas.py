@@ -108,6 +108,9 @@ class FlightOption(StrictModel):
     return_leg: FlightLeg | None = None
     price_scope: Literal["one_way", "round_trip"] = "one_way"
     price_note: str | None = None
+    fare_source: Literal["google_flights", "separate_tickets", "google_travel_explore"] | None = (
+        None
+    )
 
 
 class HotelOption(StrictModel):

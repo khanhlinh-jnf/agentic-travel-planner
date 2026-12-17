@@ -39,6 +39,7 @@ export interface Flight {
   duration_minutes?: number | null
   price_scope: string
   price_note?: string | null
+  fare_source?: 'google_flights' | 'separate_tickets' | 'google_travel_explore' | null
   outbound_leg?: FlightLeg | null
   return_leg?: FlightLeg | null
 }
@@ -144,6 +145,7 @@ export interface ProgressEvent {
   agents?: string[]
   parent?: string | null
   engine?: string
+  deep_search?: boolean
 }
 export interface Run {
   run_id: string

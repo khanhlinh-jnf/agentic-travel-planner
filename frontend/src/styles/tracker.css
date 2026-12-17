@@ -10,9 +10,54 @@
   gap: 4px;
   flex-wrap: wrap;
 }
-.day-heading-tools .text-link {
-  font-size: 13px;
+.day-heading-tools .tracker-open {
+  font-size: 14px;
+  font-weight: 700;
   min-height: 36px;
+  padding: 7px 13px;
+  gap: 7px;
+}
+.center-scroll:has(.day-selector) {
+  padding-block-start: 0;
+  scroll-padding-top: 44px;
+}
+.center-scroll .plan-introduction {
+  padding-block-start: 12px;
+}
+.center-scroll .day-selector {
+  top: 0;
+}
+.days-pinned .day-selector > button {
+  min-height: 34px;
+  padding: 5px 6px;
+}
+.days-pinned .day-selector > button > span {
+  font-size: 13px;
+  font-weight: 400;
+}
+.days-pinned .day-selector > button > small {
+  display: none;
+}
+.center-budget-bar:has(.verification-help) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 3px;
+  padding-block: 10px;
+}
+.center-budget-bar .verification-help {
+  grid-column: 1 / -1;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.verification-help span {
+  color: var(--terracotta-ink);
+}
+.flight-route .no-flight-time {
+  grid-column: 1 / -1;
+  font-size: 16px;
+  color: var(--forest);
 }
 .day-header:has(.day-heading-tools) .icon-button {
   margin-top: 2px;

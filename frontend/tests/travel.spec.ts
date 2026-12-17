@@ -35,6 +35,28 @@ test('day tracker shows meals and exports the whole itinerary with working links
   page,
 }) => {
   await startPlan(page)
+  const days = page.locator('.day-selector')
+  const scroll = page.locator('#center-content')
+  const date = days.locator('small').first()
+  await expect(date).toBeVisible()
+  await expect(page.locator('.verification-help')).toContainText('Cần xác minh')
+  await expect(page.locator('.tracker-open')).toHaveCSS('font-weight', '700')
+  await scroll.evaluate((node) => {
+    node.scrollTop = 330
+  })
+  await expect(date).toBeHidden()
+  await expect(days.locator('button > span').first()).toHaveCSS('font-weight', '400')
+  await expect(page.locator('.verification-help span')).toHaveCSS('font-weight', '400')
+  expect(await days.evaluate((node) => node.offsetHeight)).toBeLessThanOrEqual(44)
+  expect(Math.abs((await days.boundingBox())!.y - (await scroll.boundingBox())!.y)).toBeLessThan(2)
+  await page.screenshot({
+    path: path.join(screenshots, 'compact-days.png'),
+    animations: 'disabled',
+  })
+  await scroll.evaluate((node) => {
+    node.scrollTop = 0
+  })
+  await expect(date).toBeVisible()
   await page.getByRole('button', { name: 'Xem dạng bảng' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.locator('.tracker-day')).toHaveCount(4)
