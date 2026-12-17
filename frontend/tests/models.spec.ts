@@ -37,6 +37,18 @@ for (const [index, model] of models.entries()) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
     ).toBeTruthy()
+    const prompt = page.locator('#trip-prompt')
+    await prompt.focus()
+    const outlineTop = await prompt.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return (
+        node.getBoundingClientRect().top -
+        parseFloat(style.outlineWidth) -
+        parseFloat(style.outlineOffset)
+      )
+    })
+    const pickerBottom = await picker.evaluate((node) => node.getBoundingClientRect().bottom)
+    expect(outlineTop - pickerBottom).toBeGreaterThanOrEqual(8)
     await page.locator('#trip-input').screenshot({
       path: path.resolve('../.cache/ui-review', 'model-choice-' + width + '.png'),
       animations: 'disabled',
