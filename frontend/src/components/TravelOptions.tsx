@@ -92,29 +92,41 @@ export function TravelOptions({
             <span className="flight-option-body">
               <span className="flight-airline">
                 {flight.airline}
-                <Source source={flight.source} />
+                {flight.fare_source === 'google_travel_explore' ? (
+                  <span className="source">Google Travel Explore · SerpApi</span>
+                ) : (
+                  <Source source={flight.source} />
+                )}
               </span>
               <span className="flight-route">
-                <strong>{flight.departure_time?.slice(0, 5) || 'Chưa có giờ'}</strong>
-                <span className="flight-path">
-                  {flight.duration_minutes != null && (
-                    <span className="flight-duration">
-                      {Math.floor(flight.duration_minutes / 60)} giờ{' '}
-                      {flight.duration_minutes % 60 ? `${flight.duration_minutes % 60} phút` : ''}
+                {flight.fare_source === 'google_travel_explore' ? (
+                  <strong className="no-flight-time">Giá tham khảo · Chưa có giờ bay</strong>
+                ) : (
+                  <>
+                    <strong>{flight.departure_time?.slice(0, 5) || 'Chưa có giờ'}</strong>
+                    <span className="flight-path">
+                      {flight.duration_minutes != null && (
+                        <span className="flight-duration">
+                          {Math.floor(flight.duration_minutes / 60)} giờ{' '}
+                          {flight.duration_minutes % 60
+                            ? `${flight.duration_minutes % 60} phút`
+                            : ''}
+                        </span>
+                      )}
+                      <span>
+                        {flight.stops === 0
+                          ? 'Bay thẳng'
+                          : flight.stops != null
+                            ? `${flight.stops} điểm dừng`
+                            : 'Xem chi tiết'}
+                      </span>
+                      <span className="flight-line">
+                        <Plane size={13} aria-hidden="true" />
+                      </span>
                     </span>
-                  )}
-                  <span>
-                    {flight.stops === 0
-                      ? 'Bay thẳng'
-                      : flight.stops != null
-                        ? `${flight.stops} điểm dừng`
-                        : 'Xem chi tiết'}
-                  </span>
-                  <span className="flight-line">
-                    <Plane size={13} aria-hidden="true" />
-                  </span>
-                </span>
-                <strong>{flight.arrival_time?.slice(0, 5) || 'Chưa có giờ'}</strong>
+                    <strong>{flight.arrival_time?.slice(0, 5) || 'Chưa có giờ'}</strong>
+                  </>
+                )}
               </span>
               <span className="flight-cities">
                 <span>
@@ -155,18 +167,21 @@ export function TravelOptions({
             Xem nguồn chuyến bay
           </ExternalLink>
         )}
-        <Button
-          variant="secondary"
-          disabled={!!lookupBusy || readonly}
-          onClick={() => void lookup('flight', selectedFlight.id)}
-        >
-          {lookupBusy === 'flight' ? (
-            <LoaderCircle size={15} className="spin" />
-          ) : (
-            <ExternalIcon size={14} />
+        {selectedFlight.fare_source !== 'google_travel_explore' &&
+          selectedFlight.fare_source !== 'separate_tickets' && (
+            <Button
+              variant="secondary"
+              disabled={!!lookupBusy || readonly}
+              onClick={() => void lookup('flight', selectedFlight.id)}
+            >
+              {lookupBusy === 'flight' ? (
+                <LoaderCircle size={15} className="spin" />
+              ) : (
+                <ExternalIcon size={14} />
+              )}
+              Tra nơi bán vé
+            </Button>
           )}
-          Tra nơi bán vé
-        </Button>
       </div>
       {flightLookup?.id === selectedFlight.id && (
         <div className="lookup-result">

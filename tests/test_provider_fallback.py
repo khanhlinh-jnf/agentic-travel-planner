@@ -215,7 +215,7 @@ async def test_round_trip_recovers_with_two_one_way_searches(monkeypatch) -> Non
     )
 
     assert result.source == "serpapi"
-    assert result.provider_call_count == 4
+    assert result.provider_call_count == 3
     assert result.results[0].return_leg
     assert result.results[0].price_per_person == 2_500_000
     assert "hai kết quả một chiều" in (result.warning or "")

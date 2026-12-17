@@ -133,9 +133,9 @@ export function Itinerary({
                 <span className="eyebrow">
                   NGÀY {current.day} · {shortDate(current.date, true)}
                 </span>
-                <button className="text-link" onClick={() => setSheet(true)}>
+                <Button className="tracker-open" onClick={() => setSheet(true)}>
                   <List size={15} aria-hidden="true" /> Xem dạng bảng
-                </button>
+                </Button>
               </div>
               <h3>{current.title}</h3>
             </div>

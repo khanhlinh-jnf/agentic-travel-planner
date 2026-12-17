@@ -45,6 +45,9 @@ export function toolLabel(call: ToolCall) {
       : actor.startsWith('booking.')
         ? 'Booking MCP'
         : 'MCP'
+  if (call.event.engine === 'google_travel_explore')
+    return { provider, action: 'Tra giá tham khảo trên Google Travel Explore' }
+  if (call.event.deep_search) return { provider, action: 'Tìm sâu chuyến bay trên Google Flights' }
   const action =
     call.event.engine === 'google_hotels'
       ? 'Tìm khách sạn trên Google Hotels'

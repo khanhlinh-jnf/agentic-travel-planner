@@ -322,12 +322,14 @@ async def lookup_run(thread_id, user_id, action, operation, **kwargs):
 
 
 @contextmanager
-def tool_span(provider: str, name: str, *, engine: str | None = None):
+def tool_span(provider: str, name: str, *, engine: str | None = None, deep_search=False):
     actor = f"{provider}.{name}"
     started = perf_counter()
     metadata = {"engine": engine} if engine in {
-        "google_flights", "google_maps", "google_hotels",
+        "google_flights", "google_maps", "google_hotels", "google_travel_explore",
     } else {}
+    if engine == "google_flights" and deep_search:
+        metadata["deep_search"] = True
     emit(actor, "running", kind="tool", parent=_actor.get(), **metadata)
     with observation(actor, "tool", metadata={"provider": provider}) as span:
         try:

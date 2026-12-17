@@ -118,7 +118,7 @@ def _payload_dict(payload: Any) -> dict[str, Any]:
     for key in ("result", "data", "response"):
         nested = payload.get(key)
         if isinstance(nested, dict) and (
-            "best_flights" in nested or "other_flights" in nested or "booking_options" in nested
+            {"best_flights", "other_flights", "booking_options", "flights"}.intersection(nested)
         ):
             return nested
     return payload
@@ -159,6 +159,13 @@ def flight_search_params(
     return params
 
 
+def _flight_payload(payload: Any) -> dict[str, Any]:
+    body = _payload_dict(payload)
+    if (body.get("search_parameters") or {}).get("currency", "VND") != "VND":
+        raise InsufficientSerpApiEvidence("Unexpected flight currency")
+    return body
+
+
 def normalize_flight_search(
     payload: Any,
     *,
@@ -168,7 +175,7 @@ def normalize_flight_search(
     return_date: date | None,
     adults: int,
 ) -> FlightSearchResult:
-    body = _payload_dict(payload)
+    body = _flight_payload(payload)
     raw_options = [
         *body.get("best_flights", []),
         *body.get("other_flights", []),
@@ -229,6 +236,7 @@ def normalize_flight_search(
                 total_price=price * adults,
                 source="serpapi",
                 source_url=source_url,
+                fare_source="google_flights",
                 observed_at=observed,
                 booking_token=raw.get("booking_token"),
                 departure_token=raw.get("departure_token"),
@@ -258,27 +266,75 @@ async def search_flights_live(
     adults: int,
     preferences: FlightPreferences | None = None,
 ) -> FlightSearchResult:
-    if return_date:
-        try:
-            return await _search_round_trip_with_departure_token(
-                origin=origin,
-                destination=destination,
-                departure_date=departure_date,
-                return_date=return_date,
-                adults=adults,
-                preferences=preferences,
-            )
-        except InsufficientSerpApiEvidence:
-            return await _search_round_trip_as_two_one_ways(
-                origin=origin,
-                destination=destination,
-                departure_date=departure_date,
-                return_date=return_date,
-                adults=adults,
-                preferences=preferences,
-                prior_call_count=2,
-            )
+    calls = 0
 
+    async def fetch(params):
+        nonlocal calls
+        if calls >= settings.max_external_search_calls_per_plan:
+            raise InsufficientSerpApiEvidence("Flight search limit reached")
+        calls += 1
+        try:
+            return await mcp_client.call_provider_tool(
+                "serpapi", "search", {"params": params, "mode": "complete"}
+            )
+        except mcp_client.MCPEmptyResponseError as exc:
+            raise InsufficientSerpApiEvidence("Empty search response") from exc
+
+    trip = dict(
+        origin=origin,
+        destination=destination,
+        departure_date=departure_date,
+        return_date=return_date,
+        adults=adults,
+        preferences=preferences,
+    )
+    try:
+        if return_date:
+            try:
+                result = await _search_round_trip_with_departure_token(fetch=fetch, **trip)
+            except InsufficientSerpApiEvidence:
+                result = await _search_round_trip_as_two_one_ways(fetch=fetch, **trip)
+        else:
+            result = await _one_way(fetch=fetch, **trip)
+    except InsufficientSerpApiEvidence:
+        result = await _explore_fares(fetch=fetch, **trip)
+    result.provider_call_count = calls
+    return result
+
+
+async def _one_way(
+    *, fetch, origin, destination, departure_date, adults, preferences, return_date=None
+):
+    route = dict(
+        origin=origin,
+        destination=destination,
+        departure_date=departure_date,
+        return_date=None,
+        adults=adults,
+    )
+    params = flight_search_params(**route, preferences=preferences)
+    for deep in (False, True):
+        if deep:
+            params = {**params, "deep_search": "true"}
+        try:
+            payload = await fetch(params)
+            result = normalize_flight_search(payload, **route)
+        except InsufficientSerpApiEvidence:
+            if deep:
+                raise
+            continue
+        result.results = [option for option in result.results if option.outbound_leg]
+        if result.results:
+            return result
+    raise InsufficientSerpApiEvidence("No timed one-way flights")
+
+
+async def _explore_fares(
+    *, fetch, origin, destination, departure_date, return_date, adults, preferences
+):
+    # Explore gives route-level estimates, never a timed or bookable itinerary.
+    if preferences and (preferences.departure_after or preferences.departure_before):
+        raise InsufficientSerpApiEvidence("Explore cannot verify a departure time constraint")
     params = flight_search_params(
         origin=origin,
         destination=destination,
@@ -287,22 +343,84 @@ async def search_flights_live(
         adults=adults,
         preferences=preferences,
     )
-    payload = await mcp_client.call_provider_tool(
-        "serpapi", "search", {"params": params, "mode": "complete"}
+    params["engine"] = "google_travel_explore"
+    params.pop("sort_by")
+    params.pop("max_price", None)
+    body = _payload_dict(await fetch(params))
+    query = body.get("search_parameters") or {}
+    if (
+        body.get("start_date") != params["outbound_date"]
+        or body.get("end_date") != params.get("return_date")
+        or query.get("currency") != "VND"
+        or str(query.get("adults", 1)) != str(adults)
+        or str(query.get("type")) != params["type"]
+    ):
+        raise InsufficientSerpApiEvidence("Unverified dates, currency or passengers")
+    url = _safe_url(body.get("google_flights_link"))
+    if url and urlparse(url).hostname not in {"google.com", "www.google.com"}:
+        url = None
+    seen = set()
+    results = []
+    note = (
+        "Google Travel Explore chỉ cung cấp giá tham khảo cho hành trình. "
+        "Chưa có giờ bay và số hiệu chuyến. Hãy kiểm tra lại giá cho cả nhóm."
     )
-    outbound = normalize_flight_search(
-        payload,
-        origin=origin,
-        destination=destination,
-        departure_date=departure_date,
-        return_date=return_date,
-        adults=adults,
-    )
-    return outbound
+    for raw in body.get("flights") or []:
+        if not isinstance(raw, dict):
+            continue
+        price = raw.get("price")
+        airline = raw.get("airline")
+        stops = _integer(raw.get("number_of_stops"))
+        duration = _integer(raw.get("duration"))
+        if (
+            (raw.get("departure_airport") or {}).get("id") != params["departure_id"]
+            or (raw.get("arrival_airport") or {}).get("id") != params["arrival_id"]
+            or not isinstance(airline, str)
+            or not airline.strip()
+            or type(price) is not int
+            or price <= 0
+            or (params.get("stops") == "1" and stops != 0)
+            or (preferences and preferences.max_budget and price > preferences.max_budget)
+            or (
+                preferences
+                and preferences.airline
+                and preferences.airline.casefold() not in airline.casefold()
+            )
+        ):
+            continue
+        identity = (airline, price, duration, stops)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        results.append(
+            FlightOption(
+                id=f"EX{len(results) + 1}",
+                source="serpapi",
+                fare_source="google_travel_explore",
+                source_url=url,
+                airline=airline,
+                origin=origin,
+                destination=destination,
+                departure_date=departure_date,
+                return_date=return_date,
+                duration_minutes=duration,
+                stops=stops,
+                total_price=price,
+                price_per_person=round(price / adults),
+                price_scope="round_trip" if return_date else "one_way",
+                price_note=note,
+            )
+        )
+        if len(results) >= settings.travel_search_max_results:
+            break
+    if not results:
+        raise InsufficientSerpApiEvidence("No verified Explore fare")
+    return FlightSearchResult(source="serpapi", results=results, warning=note)
 
 
 async def _search_round_trip_with_departure_token(
     *,
+    fetch,
     origin: str,
     destination: str,
     departure_date: date,
@@ -318,9 +436,7 @@ async def _search_round_trip_with_departure_token(
         adults=adults,
         preferences=preferences,
     )
-    payload = await mcp_client.call_provider_tool(
-        "serpapi", "search", {"params": params, "mode": "complete"}
-    )
+    payload = await fetch(params)
     outbound = normalize_flight_search(
         payload,
         origin=origin,
@@ -330,20 +446,13 @@ async def _search_round_trip_with_departure_token(
         adults=adults,
     )
 
-    selected_outbound = outbound.results[0]
-    if not selected_outbound.departure_token or not selected_outbound.outbound_leg:
-        raise InsufficientSerpApiEvidence(
-            "SerpApi returned no departure token for round-trip details"
-        )
-    return_payload = await mcp_client.call_provider_tool(
-        "serpapi",
-        "search",
-        {
-            "params": {**params, "departure_token": selected_outbound.departure_token},
-            "mode": "complete",
-        },
+    selected_outbound = next(
+        (item for item in outbound.results if item.departure_token and item.outbound_leg), None
     )
-    return_body = _payload_dict(return_payload)
+    if not selected_outbound:
+        raise InsufficientSerpApiEvidence("No timed outbound flight with departure token")
+    return_payload = await fetch({**params, "departure_token": selected_outbound.departure_token})
+    return_body = _flight_payload(return_payload)
     raw_returns = [
         *return_body.get("best_flights", []),
         *return_body.get("other_flights", []),
@@ -412,22 +521,22 @@ async def _search_round_trip_as_two_one_ways(
     return_date: date,
     adults: int,
     preferences: FlightPreferences | None,
-    prior_call_count: int,
+    fetch,
 ) -> FlightSearchResult:
-    """Recover live evidence when the provider omits round-trip continuation tokens."""
-    outbound = await search_flights_live(
+    """Keep a successful leg and only retry the leg with insufficient data."""
+    outbound = await _one_way(
+        fetch=fetch,
         origin=origin,
         destination=destination,
         departure_date=departure_date,
-        return_date=None,
         adults=adults,
         preferences=preferences,
     )
-    returning = await search_flights_live(
+    returning = await _one_way(
+        fetch=fetch,
         origin=destination,
         destination=origin,
         departure_date=return_date,
-        return_date=None,
         adults=adults,
         preferences=preferences,
     )
@@ -463,38 +572,23 @@ async def _search_round_trip_as_two_one_ways(
                         "total_price": price_per_person * adults,
                         "return_leg": return_leg,
                         "price_scope": "round_trip",
-                        "price_note": (
-                            "Giá khứ hồi được cộng từ hai kết quả một chiều do SerpApi "
-                            "không trả token ghép chiều về."
-                        ),
+                        "fare_source": "separate_tickets",
+                        "booking_token": None,
+                        "departure_token": None,
+                        "price_note": "Tổng giá hai vé một chiều. Cần kiểm tra từng vé riêng.",
                     }
                 )
             )
             if len(combinations) >= settings.travel_search_max_results:
-                return FlightSearchResult(
-                    source="serpapi",
-                    results=combinations,
-                    provider_call_count=(
-                        prior_call_count
-                        + outbound.provider_call_count
-                        + returning.provider_call_count
-                    ),
-                    warning=(
-                        "SerpApi thiếu token khứ hồi; đã ghép hai kết quả một chiều "
-                        "thay vì dùng dữ liệu mock."
-                    ),
-                )
+                break
+        if len(combinations) >= settings.travel_search_max_results:
+            break
     if not combinations:
         raise InsufficientSerpApiEvidence("SerpApi returned no usable one-way combination")
     return FlightSearchResult(
         source="serpapi",
         results=combinations,
-        provider_call_count=(
-            prior_call_count + outbound.provider_call_count + returning.provider_call_count
-        ),
-        warning=(
-            "SerpApi thiếu token khứ hồi; đã ghép hai kết quả một chiều thay vì dùng dữ liệu mock."
-        ),
+        warning="Chưa đủ dữ liệu vé khứ hồi. Đã ghép hai kết quả một chiều từ Google Flights.",
     )
 
 
@@ -595,8 +689,9 @@ async def search_places_live(*, destination: str) -> PlaceSearchResult:
         results = normalize_places(payload)
         results = [p for p in results if p.name.casefold() != destination.strip().casefold()]
     warning = (
-        None if results else
-        "Google Maps chưa trả về điểm tham quan; đang giữ các nhà hàng tìm được."
+        None
+        if results
+        else "Google Maps chưa trả về điểm tham quan; đang giữ các nhà hàng tìm được."
     )
     try:
         calls += 1

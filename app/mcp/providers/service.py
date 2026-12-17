@@ -168,13 +168,16 @@ async def search_hotels(
     allow_live: bool = True,
 ) -> HotelSearchResult:
     if settings.use_mock_travel_data or not allow_live:
-        return await _mock_hotels(
+        fallback = await _mock_hotels(
             destination=destination,
             check_in_date=check_in_date,
             check_out_date=check_out_date,
             adults=adults,
             max_price=max_price,
         )
+        if not settings.use_mock_travel_data:
+            fallback.warning = "Đã hết lượt tra cứu cho chuyến đi. Đang dùng khách sạn mô phỏng."
+        return fallback
     if not settings.serpapi_api_key:
         fallback = await _mock_hotels(
             destination=destination,
@@ -216,7 +219,10 @@ async def search_places(
     *, destination: str, allow_live: bool = True
 ) -> PlaceSearchResult:
     if settings.use_mock_travel_data or not allow_live:
-        return await _mock_places(destination=destination)
+        fallback = await _mock_places(destination=destination)
+        if not settings.use_mock_travel_data:
+            fallback.warning = "Đã hết lượt tra cứu cho chuyến đi. Đang dùng địa điểm mô phỏng."
+        return fallback
     if not settings.serpapi_api_key:
         fallback = await _mock_places(destination=destination)
         fallback.warning = "SERPAPI_API_KEY chưa cấu hình; đang dùng địa điểm mock."
